@@ -1,9 +1,12 @@
 [package]
 name = "gnd"
 version = "0.1.0"
+authors = ["Magnus Manske <magnusmanske@proton.me>"]
 edition = "2024"
-description = "Read-only access to the Gemeinsame Normdatei (GND)"
+description = "Read-only access to the Gemeinsame Normdatei (GND/DNB/lobid-gnd)"
 license = "MIT OR Apache-2.0"
+keywords = ["REST", "API", "client"]
+repository = "https://github.com/magnusmanske/gnd"
 readme = "README.md"
 
 [dependencies]
