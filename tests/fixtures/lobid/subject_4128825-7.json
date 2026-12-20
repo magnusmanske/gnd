@@ -1,0 +1,52 @@
+{
+  "relatedTerm" : [ {
+    "id" : "https://d-nb.info/gnd/4396956-2",
+    "label" : "Weibliches Parteimitglied"
+  } ],
+  "relatedDdcWithDegreeOfDeterminacy2" : [ {
+    "id" : "http://dewey.info/class/324.21/",
+    "label" : "http://dewey.info/class/324.21/"
+  } ],
+  "type" : [ "SubjectHeadingSensoStricto", "AuthorityResource", "SubjectHeading" ],
+  "@context" : "https://lobid.org/gnd/context.jsonld",
+  "gndSubjectCategory" : [ {
+    "id" : "https://d-nb.info/standards/vocab/gnd/gnd-sc#8.2b",
+    "label" : "Parteien, Politische Organisationen"
+  } ],
+  "oldAuthorityNumber" : [ "(DE-588c)4128825-7" ],
+  "broaderTermGeneral" : [ {
+    "id" : "https://d-nb.info/gnd/4114609-8",
+    "label" : "Mitglied"
+  } ],
+  "closeMatch" : [ {
+    "id" : "http://id.loc.gov/authorities/subjects/sh85098408",
+    "label" : "http://id.loc.gov/authorities/subjects/sh85098408"
+  }, {
+    "id" : "https://data.bnf.fr/ark:/12148/cb12047460x",
+    "label" : "https://data.bnf.fr/ark:/12148/cb12047460x"
+  } ],
+  "describedBy" : {
+    "id" : "https://d-nb.info/gnd/4128825-7/about",
+    "maintainer" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "dctCreator" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "license" : {
+      "id" : "http://creativecommons.org/publicdomain/zero/1.0/",
+      "label" : "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "dateModified" : "2025-03-28T15:08:38.000",
+    "descriptionLevel" : {
+      "id" : "https://d-nb.info/standards/vocab/gnd/description-level#1",
+      "label" : "Katalogisierungslevel 1"
+    }
+  },
+  "gndIdentifier" : "4128825-7",
+  "id" : "https://d-nb.info/gnd/4128825-7",
+  "preferredName" : "Parteimitglied",
+  "variantName" : [ "Mitglied / Partei" ]
+}

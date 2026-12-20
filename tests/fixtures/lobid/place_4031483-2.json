@@ -1,0 +1,137 @@
+{
+  "type" : [ "TerritorialCorporateBodyOrAdministrativeUnit", "AuthorityResource", "PlaceOrGeographicName" ],
+  "@context" : "https://lobid.org/gnd/context.jsonld",
+  "oldAuthorityNumber" : [ "(DE-588b)6044897-0", "(DE-588b)2015732-0", "(DE-588b)5063019-2", "(DE-588b)10291704-8", "(DE-588c)4031483-2", "(DE-101c)320171124", "(DE-588)2015732-0" ],
+  "geographicAreaCode" : [ {
+    "id" : "https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-DE-NW",
+    "label" : "Nordrhein-Westfalen"
+  } ],
+  "hasGeometry" : [ {
+    "type" : "Point",
+    "asWKT" : [ "Point ( +006.950000 +050.933333 )" ]
+  } ],
+  "abbreviatedNameForThePlaceOrGeographicName" : [ "CCAA" ],
+  "deprecatedUri" : [ "https://d-nb.info/gnd/2015732-0" ],
+  "biographicalOrHistoricalInformation" : [ "Hauptstadt des Regierungsbezirks Köln, um 38 v.Chr. gegründet, 50 n.Chr. röm. Kolonie" ],
+  "dateOfEstablishment" : [ "v38" ],
+  "relatedDdcWithDegreeOfDeterminacy4" : [ {
+    "id" : "http://dewey.info/class/2--435514/",
+    "label" : "http://dewey.info/class/2--435514/"
+  } ],
+  "describedBy" : {
+    "id" : "https://d-nb.info/gnd/4031483-2/about",
+    "maintainer" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "dctCreator" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "license" : {
+      "id" : "http://creativecommons.org/publicdomain/zero/1.0/",
+      "label" : "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "dateModified" : "2026-02-18T13:40:35.000",
+    "descriptionLevel" : {
+      "id" : "https://d-nb.info/standards/vocab/gnd/description-level#1",
+      "label" : "Katalogisierungslevel 1"
+    }
+  },
+  "gndIdentifier" : "4031483-2",
+  "id" : "https://d-nb.info/gnd/4031483-2",
+  "preferredName" : "Köln",
+  "variantName" : [ "Stadt Köln", "Cölln (Köln)", "Kūlūniyā", "Cöln", "Keulen", "Colonia (Köln)", "Colonia Ubiorum", "Colonia Agrippina", "Kerun", "Groß-Köln", "Cöllen", "Keln", "Gross-Köln", "Ara Ubiorum", "Cologne", "Colonia Claudia Ara Agrippinensium", "Hansestadt Köln", "Oppidum Ubiorum", "Köln am Rhein", "Colonia Agrippinensis", "Colonia ad Rhenum", "Kölln am Rheine" ],
+  "homepage" : [ {
+    "id" : "https://www.stadt-koeln.de/",
+    "label" : "https://www.stadt-koeln.de/"
+  } ],
+  "sameAs" : [ {
+    "id" : "http://viaf.org/viaf/262770197",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q54919",
+      "abbr" : "VIAF",
+      "publisher" : "OCLC",
+      "icon" : "http://viaf.org/viaf/images/viaf.ico",
+      "name" : "Virtual International Authority File (VIAF)"
+    }
+  }, {
+    "id" : "http://www.wikidata.org/entity/Q365",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q2013",
+      "abbr" : "WIKIDATA",
+      "publisher" : "Wikimedia Foundation Inc.",
+      "icon" : "https://www.wikidata.org/static/favicon/wikidata.ico",
+      "name" : "Wikidata"
+    }
+  }, {
+    "id" : "https://d-nb.info/gnd/2015732-0",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q36578",
+      "abbr" : "DNB",
+      "publisher" : "Deutsche Nationalbibliothek",
+      "icon" : "http://www.dnb.de/SiteGlobals/StyleBundles/Bilder/favicon.png?__blob=normal&v=1",
+      "name" : "Gemeinsame Normdatei (GND) im Katalog der Deutschen Nationalbibliothek"
+    }
+  }, {
+    "collection" : {
+      "abbr" : "DNB",
+      "name" : "Gemeinsame Normdatei (GND) im Katalog der Deutschen Nationalbibliothek",
+      "publisher" : "Deutsche Nationalbibliothek",
+      "icon" : "https://www.dnb.de/SiteGlobals/Frontend/DNBWeb/Images/favicon.png?__blob=normal&v=4",
+      "id" : "http://www.wikidata.org/entity/Q36578"
+    },
+    "id" : "https://d-nb.info/gnd/4031483-2/about"
+  }, {
+    "collection" : {
+      "abbr" : "WIKISOURCE",
+      "name" : "Wikisource",
+      "publisher" : "Wikimedia Foundation Inc.",
+      "icon" : "https://wikisource.org/static/favicon/wikisource.ico",
+      "id" : "http://www.wikidata.org/entity/Q263"
+    },
+    "id" : "https://de.wikisource.org/wiki/K%C3%B6ln"
+  }, {
+    "collection" : {
+      "abbr" : "enwiki",
+      "name" : "Wikipedia (English)",
+      "publisher" : "Wikimedia Foundation Inc.",
+      "icon" : "https://en.wikipedia.org/static/favicon/wikipedia.ico",
+      "id" : "http://www.wikidata.org/entity/Q328"
+    },
+    "id" : "https://en.wikipedia.org/wiki/K%C3%B6ln_%28Last_Exit_album%29"
+  }, {
+    "id" : "https://sws.geonames.org/2886242",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q830106",
+      "abbr" : "GeoNames",
+      "publisher" : "GeoNames",
+      "icon" : "http://sws.geonames.org/favicon.ico",
+      "name" : "GeoNames"
+    }
+  }, {
+    "collection" : {
+      "abbr" : "ba-herder",
+      "name" : "Bildarchiv / Herder-Institut",
+      "publisher" : "Herder-Institut für historische Ostmitteleuropaforschung – Institut der Leibniz-Gemeinschaft",
+      "icon" : "https://www.herder-institut.de/favicon.ico",
+      "id" : "https://www.herder-institut.de"
+    },
+    "id" : "https://www.herder-institut.de/bildkatalog/gnd/4031483-2"
+  } ],
+  "depiction" : [ {
+    "id" : "https://commons.wikimedia.org/wiki/Special:FilePath/Stadtbild%20K%C3%B6ln%20%2850MP%29.jpg",
+    "url" : "https://commons.wikimedia.org/wiki/File:Stadtbild%20K%C3%B6ln%20%2850MP%29.jpg?uselang=de",
+    "thumbnail" : "https://commons.wikimedia.org/wiki/Special:FilePath/Stadtbild%20K%C3%B6ln%20%2850MP%29.jpg?width=270",
+    "publisher" : "Wikimedia Commons",
+    "creatorName" : [ "Thomas Wolf, www.foto-tw.de" ],
+    "creditText" : [ "Own work" ],
+    "copyrighted" : true,
+    "license" : [ {
+      "id" : "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+      "attributionRequired" : true,
+      "name" : "Creative Commons Attribution-Share Alike 3.0 de",
+      "abbr" : "CC BY-SA 3.0 de"
+    } ]
+  } ]
+}

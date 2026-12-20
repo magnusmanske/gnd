@@ -1,0 +1,87 @@
+use std::collections::HashSet;
+
+use crate::model::{Coordinates, ExternalLink, Link};
+use crate::vocab::Authority;
+
+pub(crate) mod lobid;
+
+#[cfg(feature = "dnb")]
+pub(crate) mod dnb;
+
+/// The fragment of an IRI, or its last path segment if it has no fragment.
+pub(crate) fn fragment(iri: &str) -> Option<&str> {
+    if let Some((_, fragment)) = iri.rsplit_once('#') {
+        return non_empty(fragment);
+    }
+    iri.rsplit_once('/').and_then(|(_, tail)| non_empty(tail))
+}
+
+pub(crate) fn non_empty(value: &str) -> Option<&str> {
+    (!value.is_empty()).then_some(value)
+}
+
+pub(crate) fn is_wikipedia(url: &str) -> bool {
+    url.to_ascii_lowercase().contains("wikipedia.org")
+}
+
+/// Builds an external link, skipping GND self-links and Wikipedia pages
+/// (the latter are exposed separately in `Record::wikipedia`).
+pub(crate) fn external_link(url: &str) -> Option<ExternalLink> {
+    if is_wikipedia(url) || Authority::from_url(url) == Some(Authority::Gnd) {
+        return None;
+    }
+    Some(ExternalLink {
+        authority: Authority::from_url(url),
+        url: url.to_owned(),
+    })
+}
+
+pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
+    let mut seen = HashSet::new();
+    values
+        .into_iter()
+        .filter(|link| seen.insert(link.id.clone()))
+        .collect()
+}
+
+pub(crate) fn parse_wkt(value: &str) -> Option<Coordinates> {
+    let inner = value
+        .trim()
+        .strip_prefix("Point")?
+        .trim()
+        .strip_prefix('(')?
+        .strip_suffix(')')?
+        .trim();
+    let mut parts = inner.split_whitespace();
+    let longitude: f64 = parts.next()?.parse().ok()?;
+    let latitude: f64 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() || !longitude.is_finite() || !latitude.is_finite() {
+        return None;
+    }
+    if !(-180.0..=180.0).contains(&longitude) || !(-90.0..=90.0).contains(&latitude) {
+        return None;
+    }
+    Some(Coordinates {
+        latitude,
+        longitude,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_wkt_point() {
+        let point = parse_wkt("Point ( +006.950000 +050.933333 )").unwrap();
+        assert!((point.longitude - 6.95).abs() < f64::EPSILON);
+        assert!((point.latitude - 50.933_333).abs() < 1e-5);
+    }
+
+    #[test]
+    fn rejects_invalid_wkt() {
+        assert!(parse_wkt("Point ( 200 100 )").is_none());
+        assert!(parse_wkt("LineString (0 0, 1 1)").is_none());
+        assert!(parse_wkt("Point (NaN 0)").is_none());
+    }
+}

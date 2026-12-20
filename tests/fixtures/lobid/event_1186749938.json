@@ -1,0 +1,71 @@
+{
+  "dateOfConferenceOrEvent" : [ "07.09.2018-09.09.2018" ],
+  "type" : [ "AuthorityResource", "ConferenceOrEvent" ],
+  "@context" : "https://lobid.org/gnd/context.jsonld",
+  "oldAuthorityNumber" : [ "(DE-588)1188347497" ],
+  "placeOfConferenceOrEvent" : [ {
+    "id" : "https://d-nb.info/gnd/4049081-6",
+    "label" : "Rehburg-Loccum"
+  } ],
+  "geographicAreaCode" : [ {
+    "id" : "https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-DE-NI",
+    "label" : "Niedersachsen"
+  } ],
+  "deprecatedUri" : [ "https://d-nb.info/gnd/1188347497" ],
+  "describedBy" : {
+    "id" : "https://d-nb.info/gnd/1186749938/about",
+    "maintainer" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "dctCreator" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "license" : {
+      "id" : "http://creativecommons.org/publicdomain/zero/1.0/",
+      "label" : "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "dateModified" : "2020-01-29T00:35:51.000",
+    "descriptionLevel" : {
+      "id" : "https://d-nb.info/standards/vocab/gnd/description-level#1",
+      "label" : "Katalogisierungslevel 1"
+    }
+  },
+  "gndIdentifier" : "1186749938",
+  "id" : "https://d-nb.info/gnd/1186749938",
+  "preferredName" : "Land Wert-Schätzen. Verantwortung von Kirchengemeinden im Umgang mit Kirchenland (Veranstaltung : 2018 : Rehburg-Loccum)",
+  "variantName" : [ "Evangelische Akademie Loccum. Tagung (07.-09.09.2018 : Rehburg-Loccum)" ],
+  "organizerOrHost" : [ {
+    "id" : "https://d-nb.info/gnd/2009821-2",
+    "label" : "Evangelische Akademie Loccum"
+  } ],
+  "sameAs" : [ {
+    "id" : "http://viaf.org/viaf/3630155919264439730007",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q54919",
+      "abbr" : "VIAF",
+      "publisher" : "OCLC",
+      "icon" : "http://viaf.org/viaf/images/viaf.ico",
+      "name" : "Virtual International Authority File (VIAF)"
+    }
+  }, {
+    "collection" : {
+      "abbr" : "DNB",
+      "name" : "Gemeinsame Normdatei (GND) im Katalog der Deutschen Nationalbibliothek",
+      "publisher" : "Deutsche Nationalbibliothek",
+      "icon" : "https://www.dnb.de/SiteGlobals/Frontend/DNBWeb/Images/favicon.png?__blob=normal&v=4",
+      "id" : "http://www.wikidata.org/entity/Q36578"
+    },
+    "id" : "https://d-nb.info/gnd/1186749938/about"
+  }, {
+    "id" : "https://d-nb.info/gnd/1188347497",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q36578",
+      "abbr" : "DNB",
+      "publisher" : "Deutsche Nationalbibliothek",
+      "icon" : "http://www.dnb.de/SiteGlobals/StyleBundles/Bilder/favicon.png?__blob=normal&v=1",
+      "name" : "Gemeinsame Normdatei (GND) im Katalog der Deutschen Nationalbibliothek"
+    }
+  } ]
+}

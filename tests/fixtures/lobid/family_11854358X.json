@@ -1,0 +1,81 @@
+{
+  "geographicAreaCode" : [ {
+    "id" : "https://d-nb.info/standards/vocab/gnd/geographic-area-code#XA-AT",
+    "label" : "Österreich"
+  } ],
+  "biographicalOrHistoricalInformation" : [ "Tiroler Baumeister- u. Künstlerfamilie d. Barock" ],
+  "describedBy" : {
+    "id" : "https://d-nb.info/gnd/11854358X/about",
+    "maintainer" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "dctCreator" : {
+      "id" : "https://ld.zdb-services.de/resource/organisations/DE-101",
+      "label" : "https://ld.zdb-services.de/resource/organisations/DE-101"
+    },
+    "license" : {
+      "id" : "http://creativecommons.org/publicdomain/zero/1.0/",
+      "label" : "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "dateModified" : "2024-11-19T17:15:15.000",
+    "descriptionLevel" : {
+      "id" : "https://d-nb.info/standards/vocab/gnd/description-level#1",
+      "label" : "Katalogisierungslevel 1"
+    }
+  },
+  "gndIdentifier" : "11854358X",
+  "id" : "https://d-nb.info/gnd/11854358X",
+  "placeOfActivity" : [ {
+    "id" : "https://d-nb.info/gnd/4027096-8",
+    "label" : "Innsbruck"
+  } ],
+  "preferredName" : "Gumpp, Familie",
+  "type" : [ "AuthorityResource", "Family" ],
+  "@context" : "https://lobid.org/gnd/context.jsonld",
+  "gndSubjectCategory" : [ {
+    "id" : "https://d-nb.info/standards/vocab/gnd/gnd-sc#16.5p",
+    "label" : "Personen der Geschichte (Politiker und historische Persönlichkeiten)"
+  }, {
+    "id" : "https://d-nb.info/standards/vocab/gnd/gnd-sc#31.3p",
+    "label" : "Personen zu Architektur, Bautechnik"
+  } ],
+  "oldAuthorityNumber" : [ "(DE-588a)11854358X", "(DE-588c)4022542-2" ],
+  "sameAs" : [ {
+    "id" : "http://viaf.org/viaf/20471805",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q54919",
+      "abbr" : "VIAF",
+      "publisher" : "OCLC",
+      "icon" : "http://viaf.org/viaf/images/viaf.ico",
+      "name" : "Virtual International Authority File (VIAF)"
+    }
+  }, {
+    "id" : "http://www.wikidata.org/entity/Q1554524",
+    "collection" : {
+      "id" : "http://www.wikidata.org/entity/Q2013",
+      "abbr" : "WIKIDATA",
+      "publisher" : "Wikimedia Foundation Inc.",
+      "icon" : "https://www.wikidata.org/static/favicon/wikidata.ico",
+      "name" : "Wikidata"
+    }
+  }, {
+    "collection" : {
+      "abbr" : "DNB",
+      "name" : "Gemeinsame Normdatei (GND) im Katalog der Deutschen Nationalbibliothek",
+      "publisher" : "Deutsche Nationalbibliothek",
+      "icon" : "https://www.dnb.de/SiteGlobals/Frontend/DNBWeb/Images/favicon.png?__blob=normal&v=4",
+      "id" : "http://www.wikidata.org/entity/Q36578"
+    },
+    "id" : "https://d-nb.info/gnd/11854358X/about"
+  }, {
+    "collection" : {
+      "abbr" : "NDB",
+      "name" : "Neue Deutsche Biographie (NDB)",
+      "publisher" : "Historische Kommission bei der Bayerischen Akademie der Wissenschaften und Bayerische Staatsbibliothek",
+      "icon" : "https://www.deutsche-biographie.de/favicon.ico",
+      "id" : "https://www.deutsche-biographie.de"
+    },
+    "id" : "https://www.deutsche-biographie.de/pnd11854358X.html#ndbcontent"
+  } ]
+}

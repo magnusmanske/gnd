@@ -1,0 +1,97 @@
+@prefix schema: <http://schema.org/> .
+@prefix gndo: <https://d-nb.info/standards/elementset/gnd#> .
+@prefix lib: <http://purl.org/library/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix editeur: <https://ns.editeur.org/thema/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix umbel: <http://umbel.org/umbel#> .
+@prefix naf: <https://id.loc.gov/authorities/names/> .
+@prefix sf: <http://www.opengis.net/ont/sf#> .
+@prefix rdau: <http://rdaregistry.info/Elements/u/> .
+@prefix bflc: <http://id.loc.gov/ontologies/bflc/> .
+@prefix thesoz: <http://lod.gesis.org/thesoz/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix isbd: <http://iflastandards.info/ns/isbd/elements/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix mesh: <http://id.nlm.nih.gov/mesh/vocab#> .
+@prefix ram: <https://data.bnf.fr/ark:/12148/> .
+@prefix mo: <http://purl.org/ontology/mo/> .
+@prefix marcRole: <http://id.loc.gov/vocabulary/relators/> .
+@prefix agrelon: <https://d-nb.info/standards/elementset/agrelon#> .
+@prefix dcmitype: <http://purl.org/dc/dcmitype/> .
+@prefix nsogg: <https://purl.org/bncf/tid/> .
+@prefix dnbt: <https://d-nb.info/standards/elementset/dnb#> .
+@prefix dbp: <http://dbpedia.org/property/> .
+@prefix embne: <https://datos.bne.es/resource/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix dnb_intern: <http://dnb.de/> .
+@prefix madsrdf: <http://www.loc.gov/mads/rdf/v1#> .
+@prefix v: <http://www.w3.org/2006/vcard/ns#> .
+@prefix cidoc: <http://www.cidoc-crm.org/cidoc-crm/> .
+@prefix dcatde: <http://dcat-ap.de/def/dcatde/> .
+@prefix ebu: <http://www.ebu.ch/metadata/ontologies/ebucore/ebucore#> .
+@prefix wdrs: <http://www.w3.org/2007/05/powder-s#> .
+@prefix bibo: <http://purl.org/ontology/bibo/> .
+@prefix gbv: <http://purl.org/ontology/gbv/> .
+@prefix agrovoc: <https://aims.fao.org/aos/agrovoc/> .
+@prefix lcsh: <https://id.loc.gov/authorities/subjects/> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
+
+<https://d-nb.info/gnd/1089683332> a gndo:DifferentiatedPerson;
+  wdrs:describedby <https://d-nb.info/gnd/1089683332/about> .
+
+<https://d-nb.info/gnd/1089683332/about> dcterms:created "2016-03-11"^^xsd:date;
+  dcterms:license <http://creativecommons.org/publicdomain/zero/1.0/>;
+  dcterms:modified "2024-06-17T10:57:44.000"^^xsd:dateTime;
+  gndo:descriptionLevel <https://d-nb.info/standards/vocab/gnd/description-level#3> .
+
+<https://d-nb.info/gnd/1089683332> gndo:gndIdentifier "1089683332";
+  owl:sameAs <http://viaf.org/viaf/297402366>, <https://isni.org/isni/0000000402158135>,
+    <http://www.wikidata.org/entity/Q133611399>, <http://id.loc.gov/rwo/agents/n2013048755>;
+  gndo:variantNameForThePerson "村石, 正行"@ja;
+  gndo:variantNameEntityForThePerson _:node1k904jurjx77835315 .
+
+_:node1k904jurjx77835315 gndo:forename "正行";
+  gndo:surname "村石" .
+
+<https://d-nb.info/gnd/1089683332> gndo:variantNameForThePerson "ムライシ, マサユキ"@und-Kana;
+  gndo:variantNameEntityForThePerson _:node1k904jurjx77835316 .
+
+_:node1k904jurjx77835316 gndo:forename "マサユキ";
+  gndo:surname "ムライシ" .
+
+<https://d-nb.info/gnd/1089683332> gndo:variantNameForThePerson "村石正行"@ja;
+  gndo:variantNameEntityForThePerson _:node1k904jurjx77835317 .
+
+_:node1k904jurjx77835317 gndo:personalName "村石正行" .
+
+<https://d-nb.info/gnd/1089683332> gndo:variantNameForThePerson "ムライシマサユキ"@und-Kana;
+  gndo:variantNameEntityForThePerson _:node1k904jurjx77835318 .
+
+_:node1k904jurjx77835318 gndo:personalName "ムライシマサユキ" .
+
+<https://d-nb.info/gnd/1089683332> gndo:preferredNameForThePerson "Muraishi, Masayuki";
+  gndo:preferredNameEntityForThePerson _:node1k904jurjx77835319 .
+
+_:node1k904jurjx77835319 gndo:forename "Masayuki";
+  gndo:surname "Muraishi" .
+
+<https://d-nb.info/gnd/1089683332> gndo:originalScriptNameOfThePerson "村石, 正行"@ja;
+  gndo:geographicAreaCode <https://d-nb.info/standards/vocab/gnd/geographic-area-code#ZZ>;
+  wdrs:describedby <https://d-nb.info/gnd/1089683332/about> .
+
+<https://d-nb.info/gnd/1089683332/about> dcterms:creator <https://ld.zdb-services.de/resource/organisations/CH-ZuETHN>;
+  dcatde:maintainer <https://ld.zdb-services.de/resource/organisations/CH-ZuETHN> .
+
+<https://d-nb.info/gnd/1089683332> gndo:biographicalOrHistoricalInformation "Historiker"@de;
+  gndo:gender <https://d-nb.info/standards/vocab/gnd/gender#notKnown>;
+  gndo:professionOrOccupation _:node1k904jurjx77835320 .
+
+_:node1k904jurjx77835320 a rdf:Seq;
+  rdf:_1 <https://d-nb.info/gnd/4025098-2> .
+
+<https://d-nb.info/gnd/1089683332> gndo:dateOfBirth "1971"^^xsd:gYear .
+
