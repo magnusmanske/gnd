@@ -23,120 +23,120 @@ use crate::vocab::{
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RecordDto {
-    pub id: String,
-    pub gnd_identifier: Option<String>,
-    pub preferred_name: Option<String>,
+    id: String,
+    gnd_identifier: Option<String>,
+    preferred_name: Option<String>,
     #[serde(rename = "type", default)]
-    pub types: Vec<String>,
+    types: Vec<String>,
     #[serde(default)]
-    pub variant_name: Vec<String>,
+    variant_name: Vec<String>,
     #[serde(default)]
-    pub deprecated_uri: Vec<String>,
+    deprecated_uri: Vec<String>,
     #[serde(default)]
-    pub same_as: Vec<LinkDto>,
+    same_as: Vec<LinkDto>,
     #[serde(default)]
-    pub wikipedia: Vec<LinkDto>,
+    wikipedia: Vec<LinkDto>,
     #[serde(default)]
-    pub homepage: Vec<LinkDto>,
+    homepage: Vec<LinkDto>,
     #[serde(default)]
-    pub geographic_area_code: Vec<LinkDto>,
+    geographic_area_code: Vec<LinkDto>,
     #[serde(default)]
-    pub gnd_subject_category: Vec<LinkDto>,
+    gnd_subject_category: Vec<LinkDto>,
     #[serde(default)]
-    pub biographical_or_historical_information: Vec<String>,
-    pub described_by: Option<DescribedByDto>,
-    pub created: Option<String>,
+    biographical_or_historical_information: Vec<String>,
+    described_by: Option<DescribedByDto>,
+    created: Option<String>,
 
-    pub preferred_name_entity_for_the_person: Option<NameEntityDto>,
+    preferred_name_entity_for_the_person: Option<NameEntityDto>,
     #[serde(default)]
-    pub gender: Vec<LinkDto>,
+    gender: Vec<LinkDto>,
     #[serde(default)]
-    pub date_of_birth: Vec<String>,
+    date_of_birth: Vec<String>,
     #[serde(default)]
-    pub date_of_death: Vec<String>,
+    date_of_death: Vec<String>,
     #[serde(default)]
-    pub place_of_birth: Vec<LinkDto>,
+    place_of_birth: Vec<LinkDto>,
     #[serde(default)]
-    pub place_of_death: Vec<LinkDto>,
+    place_of_death: Vec<LinkDto>,
     #[serde(default)]
-    pub place_of_activity: Vec<LinkDto>,
+    place_of_activity: Vec<LinkDto>,
     #[serde(default)]
-    pub period_of_activity: Vec<String>,
+    period_of_activity: Vec<String>,
     #[serde(default)]
-    pub profession_or_occupation: Vec<LinkDto>,
+    profession_or_occupation: Vec<LinkDto>,
     #[serde(default)]
-    pub field_of_study: Vec<LinkDto>,
+    field_of_study: Vec<LinkDto>,
     #[serde(default)]
-    pub affiliation: Vec<LinkDto>,
+    affiliation: Vec<LinkDto>,
     #[serde(default)]
-    pub academic_degree: Vec<String>,
-
-    #[serde(default)]
-    pub place_of_business: Vec<LinkDto>,
-    #[serde(default)]
-    pub date_of_establishment: Vec<String>,
-    #[serde(default)]
-    pub date_of_termination: Vec<String>,
-    #[serde(default)]
-    pub preceding_corporate_body: Vec<LinkDto>,
-    #[serde(default)]
-    pub succeeding_corporate_body: Vec<LinkDto>,
-    #[serde(default)]
-    pub abbreviated_name_for_the_corporate_body: Vec<String>,
-    #[serde(default)]
-    pub abbreviated_name_for_the_place_or_geographic_name: Vec<String>,
+    academic_degree: Vec<String>,
 
     #[serde(default)]
-    pub place_of_conference_or_event: Vec<LinkDto>,
+    place_of_business: Vec<LinkDto>,
     #[serde(default)]
-    pub date_of_conference_or_event: Vec<String>,
+    date_of_establishment: Vec<String>,
     #[serde(default)]
-    pub organizer_or_host: Vec<LinkDto>,
+    date_of_termination: Vec<String>,
+    #[serde(default)]
+    preceding_corporate_body: Vec<LinkDto>,
+    #[serde(default)]
+    succeeding_corporate_body: Vec<LinkDto>,
+    #[serde(default)]
+    abbreviated_name_for_the_corporate_body: Vec<String>,
+    #[serde(default)]
+    abbreviated_name_for_the_place_or_geographic_name: Vec<String>,
 
     #[serde(default)]
-    pub has_geometry: Vec<GeometryDto>,
+    place_of_conference_or_event: Vec<LinkDto>,
+    #[serde(default)]
+    date_of_conference_or_event: Vec<String>,
+    #[serde(default)]
+    organizer_or_host: Vec<LinkDto>,
 
     #[serde(default)]
-    pub first_author: Vec<LinkDto>,
-    #[serde(default)]
-    pub form_of_work_and_expression: Vec<LinkDto>,
-    #[serde(default)]
-    pub language_code: Vec<LinkDto>,
-    #[serde(default)]
-    pub date_of_publication: Vec<String>,
-    #[serde(default)]
-    pub preceding_work: Vec<LinkDto>,
-    #[serde(default)]
-    pub related_work: Vec<LinkDto>,
-    #[serde(default)]
-    pub literary_source: Vec<LinkDto>,
-    #[serde(default)]
-    pub using_instructions: Vec<String>,
+    has_geometry: Vec<GeometryDto>,
 
     #[serde(default)]
-    pub related_term: Vec<LinkDto>,
+    first_author: Vec<LinkDto>,
     #[serde(default)]
-    pub broader_term_general: Vec<LinkDto>,
+    form_of_work_and_expression: Vec<LinkDto>,
     #[serde(default)]
-    pub narrower_term_general: Vec<LinkDto>,
+    language_code: Vec<LinkDto>,
     #[serde(default)]
-    pub close_match: Vec<LinkDto>,
+    date_of_publication: Vec<String>,
     #[serde(default)]
-    pub definition: Vec<String>,
+    preceding_work: Vec<LinkDto>,
+    #[serde(default)]
+    related_work: Vec<LinkDto>,
+    #[serde(default)]
+    literary_source: Vec<LinkDto>,
+    #[serde(default)]
+    using_instructions: Vec<String>,
+
+    #[serde(default)]
+    related_term: Vec<LinkDto>,
+    #[serde(default)]
+    broader_term_general: Vec<LinkDto>,
+    #[serde(default)]
+    narrower_term_general: Vec<LinkDto>,
+    #[serde(default)]
+    close_match: Vec<LinkDto>,
+    #[serde(default)]
+    definition: Vec<String>,
 
     #[serde(flatten)]
-    pub extra: HashMap<String, Value>,
+    extra: HashMap<String, Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct LinkDto {
-    pub id: Option<String>,
-    pub label: Option<String>,
+struct LinkDto {
+    id: Option<String>,
+    label: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct NameEntityDto {
+struct NameEntityDto {
     #[serde(default)]
     forename: Vec<String>,
     #[serde(default)]
@@ -145,7 +145,7 @@ pub(crate) struct NameEntityDto {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct DescribedByDto {
+struct DescribedByDto {
     date_created: Option<String>,
     date_modified: Option<String>,
     license: Option<LinkDto>,
@@ -154,7 +154,7 @@ pub(crate) struct DescribedByDto {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct GeometryDto {
+struct GeometryDto {
     #[serde(default, rename = "asWKT")]
     as_wkt: Vec<String>,
 }
@@ -163,9 +163,9 @@ pub(crate) struct GeometryDto {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SearchDto {
     #[serde(default)]
-    pub member: Vec<RecordDto>,
+    pub(crate) member: Vec<RecordDto>,
     #[serde(default)]
-    pub total_items: usize,
+    pub(crate) total_items: usize,
 }
 
 pub(crate) fn parse_json(json: &str) -> Result<Record, Error> {
