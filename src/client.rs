@@ -250,22 +250,14 @@ impl Client {
         let mut url = self.request_url(backend, id)?;
 
         for hop in 0..=MAX_REDIRECTS {
-            let response = self
-                .send_with_retry(backend, &url, || self.request(url.clone(), accept(backend)))
-                .await?;
+            let response = self.send_request(backend, &url).await?;
             let status = response.status();
 
             if status.is_redirection() {
                 if hop == MAX_REDIRECTS {
                     return Err(Error::TooManyRedirects(id.clone()));
                 }
-                let location = response
-                    .headers()
-                    .get(LOCATION)
-                    .and_then(|value| value.to_str().ok())
-                    .ok_or_else(|| {
-                        Error::Redirect(format!("redirect without Location for {id}"))
-                    })?;
+                let location = redirect_location(&response, id)?;
                 let next = url
                     .join(location)
                     .map_err(|error| Error::Redirect(error.to_string()))?;
@@ -293,22 +285,21 @@ impl Client {
         Err(Error::TooManyRedirects(id.clone()))
     }
 
+    async fn send_request(&self, backend: Backend, url: &Url) -> Result<reqwest::Response, Error> {
+        self.send_with_retry(backend, url, || self.request(url.clone(), accept(backend)))
+            .await
+    }
+
     async fn resolve_once(&self, backend: Backend, id: &GndId) -> Result<IdStatus, Error> {
         let url = self.request_url(backend, id)?;
-        let response = self
-            .send_with_retry(backend, &url, || self.request(url.clone(), accept(backend)))
-            .await?;
+        let response = self.send_request(backend, &url).await?;
         let status = response.status();
 
         if status.is_success() {
             return Ok(IdStatus::Current);
         }
         if status.is_redirection() {
-            let location = response
-                .headers()
-                .get(LOCATION)
-                .and_then(|value| value.to_str().ok())
-                .ok_or_else(|| Error::Redirect(format!("redirect without Location for {id}")))?;
+            let location = redirect_location(&response, id)?;
             let target = response
                 .url()
                 .join(location)
@@ -332,6 +323,14 @@ fn accept(backend: Backend) -> &'static str {
         #[cfg(feature = "dnb")]
         Backend::Dnb => "text/turtle",
     }
+}
+
+fn redirect_location<'a>(response: &'a reqwest::Response, id: &GndId) -> Result<&'a str, Error> {
+    response
+        .headers()
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| Error::Redirect(format!("redirect without Location for {id}")))
 }
 
 fn join(base: &Url, path: &str) -> Result<Url, Error> {
