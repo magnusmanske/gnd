@@ -100,14 +100,8 @@ fn is_valid(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 32
         && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-        && value
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_alphanumeric())
-        && value
-            .chars()
-            .next_back()
-            .is_some_and(|c| c.is_ascii_alphanumeric())
+        && value.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && value.ends_with(|c: char| c.is_ascii_alphanumeric())
 }
 
 /// The outcome of resolving an ID without fetching its record.
