@@ -3,7 +3,9 @@ use std::collections::{HashMap, HashSet};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{dedup_links, external_link, fragment, is_wikipedia, non_empty, parse_wkt};
+use super::{
+    dedup_ids, dedup_links, external_link, fragment, is_wikipedia, parse_wkt, split_preferred_name,
+};
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
 use crate::error::Error;
@@ -13,7 +15,9 @@ use crate::model::{
     LocalizedName, NamePlaceholder, Person, Place, Record, RecordMeta, Relation, SubjectCategory,
     SubjectHeading, Work,
 };
-use crate::vocab::{DescriptionLevel, EntityType, Gender, PersonKind, RelationKind};
+use crate::vocab::{
+    DescriptionLevel, EntityCategory, EntityType, Gender, PersonKind, RelationKind,
+};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -248,20 +252,19 @@ impl TryFrom<RecordDto> for Record {
 fn build_entity(
     dto: &RecordDto,
     types: &[EntityType],
-    category: crate::vocab::EntityCategory,
+    category: EntityCategory,
     preferred_name: &str,
 ) -> Entity {
     match category {
-        crate::vocab::EntityCategory::Person => {
+        EntityCategory::Person => {
+            let (forename, surname) = person_names(dto, preferred_name);
             if types.contains(&EntityType::UndifferentiatedPerson) {
-                let (forename, surname) = person_names(dto, preferred_name);
                 Entity::NamePlaceholder(NamePlaceholder {
                     name: preferred_name.to_owned(),
                     forename,
                     surname,
                 })
             } else {
-                let (forename, surname) = person_names(dto, preferred_name);
                 Entity::Person(Person {
                     kind: types
                         .iter()
@@ -284,11 +287,11 @@ fn build_entity(
                 })
             }
         }
-        crate::vocab::EntityCategory::Family => Entity::Family(Family {
+        EntityCategory::Family => Entity::Family(Family {
             places_of_activity: dedup_links(links(&dto.place_of_activity)),
             relations: relations_from_extra(&dto.extra),
         }),
-        crate::vocab::EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
+        EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
             place_of_business: dedup_links(links(&dto.place_of_business)),
             date_of_founding: first_date(&dto.date_of_establishment),
             date_of_termination: first_date(&dto.date_of_termination),
@@ -299,27 +302,25 @@ fn build_entity(
             abbreviated_name: first_string(&dto.abbreviated_name_for_the_corporate_body),
             relations: relations_from_extra(&dto.extra),
         }),
-        crate::vocab::EntityCategory::ConferenceOrEvent => {
-            Entity::ConferenceOrEvent(ConferenceOrEvent {
-                places: dedup_links(links(&dto.place_of_conference_or_event)),
-                periods: dto
-                    .date_of_conference_or_event
-                    .iter()
-                    .cloned()
-                    .map(Period::parse)
-                    .collect(),
-                organizers: dedup_links(links(&dto.organizer_or_host)),
-                participants: links_from_extra(&dto.extra, &["participant"]),
-                relations: relations_from_extra(&dto.extra),
-            })
-        }
-        crate::vocab::EntityCategory::Place => Entity::Place(Place {
+        EntityCategory::ConferenceOrEvent => Entity::ConferenceOrEvent(ConferenceOrEvent {
+            places: dedup_links(links(&dto.place_of_conference_or_event)),
+            periods: dto
+                .date_of_conference_or_event
+                .iter()
+                .cloned()
+                .map(Period::parse)
+                .collect(),
+            organizers: dedup_links(links(&dto.organizer_or_host)),
+            participants: links_from_extra(&dto.extra, &["participant"]),
+            relations: relations_from_extra(&dto.extra),
+        }),
+        EntityCategory::Place => Entity::Place(Place {
             coordinates: coordinates(dto),
             date_of_establishment: first_date(&dto.date_of_establishment),
             abbreviated_name: first_string(&dto.abbreviated_name_for_the_place_or_geographic_name),
             relations: relations_from_extra(&dto.extra),
         }),
-        crate::vocab::EntityCategory::Work => Entity::Work(Work {
+        EntityCategory::Work => Entity::Work(Work {
             first_authors: dedup_links(links(&dto.first_author)),
             forms: dedup_links(links(&dto.form_of_work_and_expression)),
             language_codes: dto
@@ -334,7 +335,7 @@ fn build_entity(
             using_instructions: dto.using_instructions.clone(),
             relations: relations_from_extra(&dto.extra),
         }),
-        crate::vocab::EntityCategory::SubjectHeading => Entity::SubjectHeading(SubjectHeading {
+        EntityCategory::SubjectHeading => Entity::SubjectHeading(SubjectHeading {
             related_terms: dedup_links(links(&dto.related_term)),
             broader_terms: dedup_links(links(&dto.broader_term_general).into_iter().chain(
                 links_from_extra(
@@ -363,13 +364,7 @@ fn person_names(dto: &RecordDto, preferred_name: &str) -> (Option<String>, Optio
             return (forename, surname);
         }
     }
-    match preferred_name.split_once(',') {
-        Some((surname, forename)) => (
-            non_empty(forename.trim()).map(str::to_owned),
-            non_empty(surname.trim()).map(str::to_owned),
-        ),
-        None => (None, None),
-    }
+    split_preferred_name(preferred_name)
 }
 
 fn link(value: &LinkDto) -> Option<Link> {
@@ -401,14 +396,6 @@ fn first_date(values: &[String]) -> Option<GndDate> {
 
 fn gender(value: &LinkDto) -> Option<Gender> {
     value.id.as_deref().and_then(Gender::parse)
-}
-
-fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
-    let mut seen = HashSet::new();
-    values
-        .into_iter()
-        .filter(|id| seen.insert(id.clone()))
-        .collect()
 }
 
 fn subject_categories(values: &[LinkDto]) -> Vec<SubjectCategory> {

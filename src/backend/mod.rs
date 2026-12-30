@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use crate::id::GndId;
 use crate::model::{Coordinates, ExternalLink, Link};
 use crate::vocab::Authority;
 
@@ -44,6 +45,26 @@ pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
         .collect()
 }
 
+pub(crate) fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
+    let mut seen = HashSet::new();
+    values
+        .into_iter()
+        .filter(|id| seen.insert(id.clone()))
+        .collect()
+}
+
+/// Splits a preferred name such as `"Manske, Magnus"` into forename and
+/// surname when the source does not provide structured name parts.
+pub(crate) fn split_preferred_name(preferred_name: &str) -> (Option<String>, Option<String>) {
+    match preferred_name.split_once(',') {
+        Some((surname, forename)) => (
+            non_empty(forename.trim()).map(str::to_owned),
+            non_empty(surname.trim()).map(str::to_owned),
+        ),
+        None => (None, None),
+    }
+}
+
 pub(crate) fn parse_wkt(value: &str) -> Option<Coordinates> {
     let inner = value
         .trim()
@@ -83,5 +104,29 @@ mod tests {
         assert!(parse_wkt("Point ( 200 100 )").is_none());
         assert!(parse_wkt("LineString (0 0, 1 1)").is_none());
         assert!(parse_wkt("Point (NaN 0)").is_none());
+    }
+
+    #[test]
+    fn splits_preferred_name() {
+        assert_eq!(
+            split_preferred_name("Manske, Magnus"),
+            (Some("Magnus".to_owned()), Some("Manske".to_owned()))
+        );
+        assert_eq!(
+            split_preferred_name("Manske, "),
+            (None, Some("Manske".to_owned()))
+        );
+        assert_eq!(split_preferred_name("Manske"), (None, None));
+    }
+
+    #[test]
+    fn deduplicates_ids_preserving_order() {
+        let ids: Vec<GndId> = ["1", "2", "1"]
+            .into_iter()
+            .map(|value| value.parse().unwrap())
+            .collect();
+        let deduped = dedup_ids(ids);
+        let values: Vec<&str> = deduped.iter().map(GndId::as_str).collect();
+        assert_eq!(values, ["1", "2"]);
     }
 }

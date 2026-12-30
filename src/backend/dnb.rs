@@ -3,7 +3,9 @@ use std::collections::HashSet;
 use oxrdf::{NamedOrBlankNode, Term};
 use oxttl::TurtleParser;
 
-use super::{dedup_links, external_link, fragment, is_wikipedia, non_empty, parse_wkt};
+use super::{
+    dedup_ids, dedup_links, external_link, fragment, is_wikipedia, parse_wkt, split_preferred_name,
+};
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
 use crate::error::Error;
@@ -13,7 +15,9 @@ use crate::model::{
     LocalizedName, NamePlaceholder, Person, Place, Record, RecordMeta, Relation, SubjectCategory,
     SubjectHeading, Work,
 };
-use crate::vocab::{DescriptionLevel, EntityType, Gender, PersonKind, RelationKind};
+use crate::vocab::{
+    DescriptionLevel, EntityCategory, EntityType, Gender, PersonKind, RelationKind,
+};
 
 #[derive(Debug, Clone)]
 enum Object {
@@ -210,13 +214,7 @@ impl Graph {
             }
         }
 
-        match preferred_name.split_once(',') {
-            Some((surname, forename)) => (
-                non_empty(forename.trim()).map(str::to_owned),
-                non_empty(surname.trim()).map(str::to_owned),
-            ),
-            None => (None, None),
-        }
+        split_preferred_name(preferred_name)
     }
 
     fn relations(&self, subject: &str) -> Vec<Relation> {
@@ -259,11 +257,11 @@ impl Graph {
         &self,
         subject: &str,
         types: &[EntityType],
-        category: crate::vocab::EntityCategory,
+        category: EntityCategory,
         preferred_name: &str,
     ) -> Entity {
         match category {
-            crate::vocab::EntityCategory::Person => {
+            EntityCategory::Person => {
                 let (forename, surname) = self.person_names(subject, preferred_name);
                 if types.contains(&EntityType::UndifferentiatedPerson) {
                     Entity::NamePlaceholder(NamePlaceholder {
@@ -303,11 +301,11 @@ impl Graph {
                     })
                 }
             }
-            crate::vocab::EntityCategory::Family => Entity::Family(Family {
+            EntityCategory::Family => Entity::Family(Family {
                 places_of_activity: dedup_links(self.links(subject, "placeOfActivity")),
                 relations: self.relations(subject),
             }),
-            crate::vocab::EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
+            EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
                 place_of_business: dedup_links(self.links(subject, "placeOfBusiness")),
                 date_of_founding: self
                     .first_literal(subject, "dateOfEstablishment")
@@ -324,20 +322,18 @@ impl Graph {
                     .map(str::to_owned),
                 relations: self.relations(subject),
             }),
-            crate::vocab::EntityCategory::ConferenceOrEvent => {
-                Entity::ConferenceOrEvent(ConferenceOrEvent {
-                    places: dedup_links(self.links(subject, "placeOfConferenceOrEvent")),
-                    periods: self
-                        .literals(subject, "dateOfConferenceOrEvent")
-                        .into_iter()
-                        .map(Period::parse)
-                        .collect(),
-                    organizers: dedup_links(self.links(subject, "organizerOrHost")),
-                    participants: dedup_links(self.links(subject, "participant")),
-                    relations: self.relations(subject),
-                })
-            }
-            crate::vocab::EntityCategory::Place => Entity::Place(Place {
+            EntityCategory::ConferenceOrEvent => Entity::ConferenceOrEvent(ConferenceOrEvent {
+                places: dedup_links(self.links(subject, "placeOfConferenceOrEvent")),
+                periods: self
+                    .literals(subject, "dateOfConferenceOrEvent")
+                    .into_iter()
+                    .map(Period::parse)
+                    .collect(),
+                organizers: dedup_links(self.links(subject, "organizerOrHost")),
+                participants: dedup_links(self.links(subject, "participant")),
+                relations: self.relations(subject),
+            }),
+            EntityCategory::Place => Entity::Place(Place {
                 coordinates: self.coordinates(subject),
                 date_of_establishment: self
                     .first_literal(subject, "dateOfEstablishment")
@@ -347,7 +343,7 @@ impl Graph {
                     .map(str::to_owned),
                 relations: self.relations(subject),
             }),
-            crate::vocab::EntityCategory::Work => Entity::Work(Work {
+            EntityCategory::Work => Entity::Work(Work {
                 first_authors: dedup_links(self.links(subject, "firstAuthor")),
                 forms: dedup_links(self.links(subject, "formOfWorkAndExpression")),
                 language_codes: self
@@ -364,29 +360,27 @@ impl Graph {
                 using_instructions: self.literals(subject, "usingInstructions"),
                 relations: self.relations(subject),
             }),
-            crate::vocab::EntityCategory::SubjectHeading => {
-                Entity::SubjectHeading(SubjectHeading {
-                    related_terms: dedup_links(self.links(subject, "relatedTerm")),
-                    broader_terms: dedup_links(
-                        self.links(subject, "broaderTermGeneral")
-                            .into_iter()
-                            .chain(self.links(subject, "broaderTermPartitive"))
-                            .chain(self.links(subject, "broaderTermInstantial")),
-                    ),
-                    narrower_terms: dedup_links(
-                        self.links(subject, "narrowerTermGeneral")
-                            .into_iter()
-                            .chain(self.links(subject, "narrowerTermPartitive"))
-                            .chain(self.links(subject, "narrowerTermInstantial")),
-                    ),
-                    close_matches: self
-                        .iris(subject, "closeMatch")
-                        .filter_map(external_link)
-                        .collect(),
-                    definition: self.literals(subject, "definition"),
-                    relations: self.relations(subject),
-                })
-            }
+            EntityCategory::SubjectHeading => Entity::SubjectHeading(SubjectHeading {
+                related_terms: dedup_links(self.links(subject, "relatedTerm")),
+                broader_terms: dedup_links(
+                    self.links(subject, "broaderTermGeneral")
+                        .into_iter()
+                        .chain(self.links(subject, "broaderTermPartitive"))
+                        .chain(self.links(subject, "broaderTermInstantial")),
+                ),
+                narrower_terms: dedup_links(
+                    self.links(subject, "narrowerTermGeneral")
+                        .into_iter()
+                        .chain(self.links(subject, "narrowerTermPartitive"))
+                        .chain(self.links(subject, "narrowerTermInstantial")),
+                ),
+                close_matches: self
+                    .iris(subject, "closeMatch")
+                    .filter_map(external_link)
+                    .collect(),
+                definition: self.literals(subject, "definition"),
+                relations: self.relations(subject),
+            }),
         }
     }
 
@@ -531,12 +525,4 @@ fn is_name_predicate(local: &str, prefix: &str) -> bool {
 
 fn link_from_iri(iri: &str) -> Option<Link> {
     iri.parse().ok().map(|id| Link { id, label: None })
-}
-
-fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
-    let mut seen = HashSet::new();
-    values
-        .into_iter()
-        .filter(|id| seen.insert(id.clone()))
-        .collect()
 }
