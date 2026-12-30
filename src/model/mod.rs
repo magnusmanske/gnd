@@ -187,9 +187,7 @@ impl Record {
 
     /// Whether `id` was merged into this record.
     pub fn was_merged_from(&self, id: &GndId) -> bool {
-        self.deprecated_ids
-            .iter()
-            .any(|deprecated| deprecated == id)
+        self.deprecated_ids.contains(id)
     }
 }
 
