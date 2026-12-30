@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::hash::Hash;
 
 use crate::id::GndId;
 use crate::model::{Coordinates, ExternalLink, Link};
@@ -28,29 +29,33 @@ pub(crate) fn is_wikipedia(url: &str) -> bool {
 /// Builds an external link, skipping GND self-links and Wikipedia pages
 /// (the latter are exposed separately in `Record::wikipedia`).
 pub(crate) fn external_link(url: &str) -> Option<ExternalLink> {
-    if is_wikipedia(url) || Authority::from_url(url) == Some(Authority::Gnd) {
+    let authority = Authority::from_url(url);
+    if is_wikipedia(url) || authority == Some(Authority::Gnd) {
         return None;
     }
     Some(ExternalLink {
-        authority: Authority::from_url(url),
+        authority,
         url: url.to_owned(),
     })
 }
 
-pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
+fn dedup_by_key<T, K: Eq + Hash>(
+    values: impl IntoIterator<Item = T>,
+    key: impl Fn(&T) -> K,
+) -> Vec<T> {
     let mut seen = HashSet::new();
     values
         .into_iter()
-        .filter(|link| seen.insert(link.id.clone()))
+        .filter(|value| seen.insert(key(value)))
         .collect()
 }
 
+pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
+    dedup_by_key(values, |link| link.id.clone())
+}
+
 pub(crate) fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
-    let mut seen = HashSet::new();
-    values
-        .into_iter()
-        .filter(|id| seen.insert(id.clone()))
-        .collect()
+    dedup_by_key(values, |id| id.clone())
 }
 
 /// Splits a preferred name such as `"Manske, Magnus"` into forename and
