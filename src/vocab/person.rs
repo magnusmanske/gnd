@@ -64,6 +64,14 @@ impl PersonKind {
         }
     }
 
+    /// Derives the kind from a type list, falling back to [`Self::Individual`].
+    pub(crate) fn from_entity_types(types: &[EntityType]) -> Self {
+        types
+            .iter()
+            .find_map(|entity_type| Self::from_entity_type(*entity_type))
+            .unwrap_or(Self::Individual)
+    }
+
     /// Parses a human-readable name, GND class name or IRI.
     pub fn parse(value: &str) -> Option<Self> {
         let local = crate::vocab::local_fragment(value.trim());

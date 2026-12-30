@@ -251,10 +251,7 @@ fn build_entity(
                 })
             } else {
                 Entity::Person(Person {
-                    kind: types
-                        .iter()
-                        .find_map(|entity_type| PersonKind::from_entity_type(*entity_type))
-                        .unwrap_or(PersonKind::Individual),
+                    kind: PersonKind::from_entity_types(types),
                     forename,
                     surname,
                     gender: dto.gender.iter().filter_map(gender).collect(),
