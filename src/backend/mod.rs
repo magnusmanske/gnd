@@ -81,10 +81,10 @@ pub(crate) fn parse_wkt(value: &str) -> Option<Coordinates> {
     let mut parts = inner.split_whitespace();
     let longitude: f64 = parts.next()?.parse().ok()?;
     let latitude: f64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !longitude.is_finite() || !latitude.is_finite() {
-        return None;
-    }
-    if !(-180.0..=180.0).contains(&longitude) || !(-90.0..=90.0).contains(&latitude) {
+    if parts.next().is_some()
+        || !(-180.0..=180.0).contains(&longitude)
+        || !(-90.0..=90.0).contains(&latitude)
+    {
         return None;
     }
     Some(Coordinates {
