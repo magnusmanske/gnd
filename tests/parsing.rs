@@ -3,54 +3,24 @@ use gnd::{
     PersonKind, RecordMeta,
 };
 
-fn person(record: &gnd::Record) -> &gnd::Person {
-    match &record.entity {
-        Entity::Person(person) => person,
-        other => panic!("expected a person, got {other:?}"),
-    }
+macro_rules! entity_accessor {
+    ($name:ident, $variant:ident, $ty:ty) => {
+        fn $name(record: &gnd::Record) -> &$ty {
+            match &record.entity {
+                Entity::$variant(entity) => entity,
+                other => panic!("expected {}, got {other:?}", stringify!($variant)),
+            }
+        }
+    };
 }
 
-fn corporate(record: &gnd::Record) -> &gnd::CorporateBody {
-    match &record.entity {
-        Entity::CorporateBody(corporate) => corporate,
-        other => panic!("expected a corporate body, got {other:?}"),
-    }
-}
-
-fn place(record: &gnd::Record) -> &gnd::Place {
-    match &record.entity {
-        Entity::Place(place) => place,
-        other => panic!("expected a place, got {other:?}"),
-    }
-}
-
-fn work(record: &gnd::Record) -> &gnd::Work {
-    match &record.entity {
-        Entity::Work(work) => work,
-        other => panic!("expected a work, got {other:?}"),
-    }
-}
-
-fn subject(record: &gnd::Record) -> &gnd::SubjectHeading {
-    match &record.entity {
-        Entity::SubjectHeading(subject) => subject,
-        other => panic!("expected a subject heading, got {other:?}"),
-    }
-}
-
-fn event(record: &gnd::Record) -> &gnd::ConferenceOrEvent {
-    match &record.entity {
-        Entity::ConferenceOrEvent(event) => event,
-        other => panic!("expected a conference or event, got {other:?}"),
-    }
-}
-
-fn family(record: &gnd::Record) -> &gnd::Family {
-    match &record.entity {
-        Entity::Family(family) => family,
-        other => panic!("expected a family, got {other:?}"),
-    }
-}
+entity_accessor!(person, Person, gnd::Person);
+entity_accessor!(corporate, CorporateBody, gnd::CorporateBody);
+entity_accessor!(place, Place, gnd::Place);
+entity_accessor!(work, Work, gnd::Work);
+entity_accessor!(subject, SubjectHeading, gnd::SubjectHeading);
+entity_accessor!(event, ConferenceOrEvent, gnd::ConferenceOrEvent);
+entity_accessor!(family, Family, gnd::Family);
 
 fn id(value: &str) -> gnd::GndId {
     value.parse().unwrap()
