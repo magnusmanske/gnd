@@ -99,23 +99,18 @@ impl Client {
     /// Resolves an ID without following redirects and without parsing the
     /// record.
     pub async fn resolve(&self, id: &GndId) -> Result<IdStatus, Error> {
-        match self.resolve_once(self.primary, id).await {
-            Ok(status) => Ok(status),
-            Err(error) => {
-                if let Some(fallback) = self.fallback.filter(|_| self.should_fallback(&error)) {
-                    match self.resolve_once(fallback, id).await {
-                        Ok(status) => Ok(status),
-                        Err(Error::NotFound(_)) => Ok(IdStatus::NotFound),
-                        Err(fallback_error) => Err(fallback_error),
-                    }
-                } else if self.primary == Backend::Lobid && is_server_error(&error) {
-                    // lobid reports unknown IDs as 500; without a fallback that
-                    // is the most useful interpretation.
-                    Ok(IdStatus::NotFound)
-                } else {
-                    Err(error)
-                }
-            }
+        let error = match self.resolve_once(self.primary, id).await {
+            Ok(status) => return Ok(status),
+            Err(error) => error,
+        };
+        if let Some(fallback) = self.fallback.filter(|_| should_fallback(&error)) {
+            self.resolve_once(fallback, id).await
+        } else if self.primary == Backend::Lobid && is_server_error(&error) {
+            // lobid reports unknown IDs as 500; without a fallback that
+            // is the most useful interpretation.
+            Ok(IdStatus::NotFound)
+        } else {
+            Err(error)
         }
     }
 
@@ -237,7 +232,7 @@ impl Client {
         match self.fetch_bytes_once(self.primary, id).await {
             Ok(bytes) => Ok((self.primary, bytes)),
             Err(error) => {
-                let Some(fallback) = self.fallback.filter(|_| self.should_fallback(&error)) else {
+                let Some(fallback) = self.fallback.filter(|_| should_fallback(&error)) else {
                     return Err(error);
                 };
                 match self.fetch_bytes_once(fallback, id).await {
@@ -247,10 +242,6 @@ impl Client {
                 }
             }
         }
-    }
-
-    fn should_fallback(&self, error: &Error) -> bool {
-        self.fallback.is_some() && (matches!(error, Error::NotFound(_)) || is_server_error(error))
     }
 
     async fn fetch_bytes_once(&self, backend: Backend, id: &GndId) -> Result<Vec<u8>, Error> {
@@ -361,6 +352,10 @@ fn parse_record(backend: Backend, bytes: &[u8]) -> Result<Record, Error> {
 
 fn is_server_error(error: &Error) -> bool {
     matches!(error, Error::Status(status) if status.is_server_error())
+}
+
+fn should_fallback(error: &Error) -> bool {
+    matches!(error, Error::NotFound(_)) || is_server_error(error)
 }
 
 /// Statuses worth retrying on an idempotent GET.
@@ -613,7 +608,7 @@ impl SearchRequest<'_> {
             .client
             .send_with_retry(Backend::Lobid, &url, || {
                 self.client
-                    .request(url.clone(), "application/json")
+                    .request(url.clone(), accept(Backend::Lobid))
                     .query(&params)
             })
             .await?;
