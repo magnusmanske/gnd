@@ -58,33 +58,31 @@ impl Authority {
         }
     }
 
-    /// Recognises an authority from a URL's host and path.
-    pub fn from_url(url: &str) -> Option<Self> {
-        let url = url.to_ascii_lowercase();
-        if url.contains("viaf.org") {
-            Some(Self::Viaf)
-        } else if url.contains("wikidata.org") {
-            Some(Self::Wikidata)
-        } else if url.contains("isni.org") {
-            Some(Self::Isni)
-        } else if url.contains("orcid.org") {
-            Some(Self::Orcid)
-        } else if url.contains("id.loc.gov") {
-            Some(Self::Lcnaf)
-        } else if url.contains("bnf.fr") {
-            Some(Self::Bnf)
-        } else if url.contains("d-nb.info/gnd") {
-            Some(Self::Gnd)
-        } else if url.contains("dbpedia.org") {
-            Some(Self::DbPedia)
-        } else if url.contains("geonames.org") {
-            Some(Self::Geonames)
-        } else {
-            None
+    /// The substring a URL must contain to identify this authority.
+    const fn host(self) -> &'static str {
+        match self {
+            Self::Viaf => "viaf.org",
+            Self::Wikidata => "wikidata.org",
+            Self::Isni => "isni.org",
+            Self::Orcid => "orcid.org",
+            Self::Lcnaf => "id.loc.gov",
+            Self::Bnf => "bnf.fr",
+            Self::Gnd => "d-nb.info/gnd",
+            Self::DbPedia => "dbpedia.org",
+            Self::Geonames => "geonames.org",
         }
     }
 
-    /// Parses a human-readable name or IRI.
+    /// Recognises an authority from a URL's host and path.
+    pub fn from_url(url: &str) -> Option<Self> {
+        let url = url.to_ascii_lowercase();
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|authority| url.contains(authority.host()))
+    }
+
+    /// Parses a human-readable name (case-insensitive).
     pub fn parse(value: &str) -> Option<Self> {
         let local = value.trim();
         Self::ALL

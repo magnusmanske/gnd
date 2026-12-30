@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::client::Backend;
 use crate::error::Error;
 use crate::id::GndId;
-use crate::vocab::{Authority, DescriptionLevel, EntityCategory, EntityType};
+use crate::vocab::{Authority, DescriptionLevel, EntityCategory, EntityType, RelationKind};
 
 mod corporate;
 mod family;
@@ -121,7 +121,7 @@ pub struct SubjectCategory {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Relation {
-    pub kind: crate::vocab::RelationKind,
+    pub kind: RelationKind,
     pub target: Link,
 }
 

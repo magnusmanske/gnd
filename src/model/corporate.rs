@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use super::{Link, Relation};
-use crate::date::GndDate;
+use crate::date::{GndDate, Period};
 
 /// A corporate body (Körperschaft).
 #[non_exhaustive]
@@ -23,7 +23,7 @@ pub struct CorporateBody {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ConferenceOrEvent {
     pub places: Vec<Link>,
-    pub periods: Vec<crate::date::Period>,
+    pub periods: Vec<Period>,
     pub organizers: Vec<Link>,
     pub participants: Vec<Link>,
     pub relations: Vec<Relation>,
