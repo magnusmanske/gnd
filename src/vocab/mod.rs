@@ -1,3 +1,40 @@
+/// Implements `Display`, `FromStr` and serde for a vocabulary enum that
+/// provides `local_name(self)` and `parse(&str)`.
+macro_rules! named_enum_impls {
+    ($name:ident) => {
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(self.local_name())
+            }
+        }
+
+        impl std::str::FromStr for $name {
+            type Err = crate::Error;
+
+            fn from_str(value: &str) -> Result<Self, Self::Err> {
+                Self::parse(value).ok_or_else(|| {
+                    crate::Error::Parse(format!("unknown {}: {value}", stringify!($name)))
+                })
+            }
+        }
+
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.local_name())
+            }
+        }
+
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = <String as serde::Deserialize>::deserialize(deserializer)?;
+                Self::parse(&value).ok_or_else(|| {
+                    serde::de::Error::custom(format!("unknown {}: {value}", stringify!($name)))
+                })
+            }
+        }
+    };
+}
+
 /// Declares a vocabulary enum with a canonical IRI per variant.
 ///
 /// Generates `ALL`, `iri`, `local_name`, `parse`, `Display`, `FromStr` and
@@ -51,38 +88,7 @@ macro_rules! iri_enum {
             }
         }
 
-        impl std::fmt::Display for $name {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str(self.local_name())
-            }
-        }
-
-        impl std::str::FromStr for $name {
-            type Err = crate::Error;
-
-            fn from_str(value: &str) -> Result<Self, Self::Err> {
-                Self::parse(value).ok_or_else(|| {
-                    crate::Error::Parse(format!("unknown {}: {value}", stringify!($name)))
-                })
-            }
-        }
-
-        impl serde::Serialize for $name {
-            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                serializer.serialize_str(self.local_name())
-            }
-        }
-
-        impl<'de> serde::Deserialize<'de> for $name {
-            fn deserialize<D: serde::Deserializer<'de>>(
-                deserializer: D,
-            ) -> Result<Self, D::Error> {
-                let value = <String as serde::Deserialize>::deserialize(deserializer)?;
-                Self::parse(&value).ok_or_else(|| {
-                    serde::de::Error::custom(format!("unknown {}", stringify!($name)))
-                })
-            }
-        }
+        named_enum_impls!($name);
     };
 }
 

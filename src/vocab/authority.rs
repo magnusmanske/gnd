@@ -1,8 +1,3 @@
-use std::fmt;
-use std::str::FromStr;
-
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
 /// A recognised external authority file.
 ///
 /// Unknown hosts map to `None` in [`crate::ExternalLink::authority`].
@@ -99,33 +94,7 @@ impl Authority {
     }
 }
 
-impl fmt::Display for Authority {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.local_name())
-    }
-}
-
-impl FromStr for Authority {
-    type Err = crate::Error;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse(value).ok_or_else(|| crate::Error::Parse(format!("unknown Authority: {value}")))
-    }
-}
-
-impl Serialize for Authority {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.local_name())
-    }
-}
-
-impl<'de> Deserialize<'de> for Authority {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value)
-            .ok_or_else(|| serde::de::Error::custom(format!("unknown Authority: {value}")))
-    }
-}
+named_enum_impls!(Authority);
 
 #[cfg(test)]
 mod tests {

@@ -1,8 +1,3 @@
-use std::fmt;
-use std::str::FromStr;
-
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
 use crate::vocab::EntityType;
 
 /// The kind of an individualised person.
@@ -86,34 +81,7 @@ impl PersonKind {
     }
 }
 
-impl fmt::Display for PersonKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.local_name())
-    }
-}
-
-impl FromStr for PersonKind {
-    type Err = crate::Error;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse(value)
-            .ok_or_else(|| crate::Error::Parse(format!("unknown PersonKind: {value}")))
-    }
-}
-
-impl Serialize for PersonKind {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.local_name())
-    }
-}
-
-impl<'de> Deserialize<'de> for PersonKind {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value)
-            .ok_or_else(|| serde::de::Error::custom(format!("unknown PersonKind: {value}")))
-    }
-}
+named_enum_impls!(PersonKind);
 
 #[cfg(test)]
 mod tests {

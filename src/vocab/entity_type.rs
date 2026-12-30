@@ -1,8 +1,3 @@
-use std::fmt;
-use std::str::FromStr;
-
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
 iri_enum! {
     /// Classes from the GND ontology that can appear in a record's `type` list.
     pub enum EntityType {
@@ -299,34 +294,7 @@ impl EntityCategory {
     }
 }
 
-impl fmt::Display for EntityCategory {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.local_name())
-    }
-}
-
-impl FromStr for EntityCategory {
-    type Err = crate::Error;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse(value)
-            .ok_or_else(|| crate::Error::Parse(format!("unknown EntityCategory: {value}")))
-    }
-}
-
-impl Serialize for EntityCategory {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.local_name())
-    }
-}
-
-impl<'de> Deserialize<'de> for EntityCategory {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = String::deserialize(deserializer)?;
-        Self::parse(&value)
-            .ok_or_else(|| serde::de::Error::custom(format!("unknown EntityCategory: {value}")))
-    }
-}
+named_enum_impls!(EntityCategory);
 
 #[cfg(test)]
 mod tests {
