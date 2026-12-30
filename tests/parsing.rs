@@ -21,6 +21,7 @@ entity_accessor!(work, Work, gnd::Work);
 entity_accessor!(subject, SubjectHeading, gnd::SubjectHeading);
 entity_accessor!(event, ConferenceOrEvent, gnd::ConferenceOrEvent);
 entity_accessor!(family, Family, gnd::Family);
+entity_accessor!(name_placeholder, NamePlaceholder, gnd::NamePlaceholder);
 
 fn id(value: &str) -> gnd::GndId {
     value.parse().unwrap()
@@ -283,7 +284,6 @@ fn minimal_record_needs_only_required_fields() {
 #[cfg(feature = "dnb")]
 mod dnb {
     use super::*;
-    use gnd::{Entity, GndDate};
 
     #[test]
     fn parses_individualised_person() {
@@ -319,26 +319,22 @@ mod dnb {
                 .any(|link| link.authority == Some(Authority::Orcid))
         );
 
-        match &record.entity {
-            Entity::Person(person) => {
-                assert_eq!(person.kind, PersonKind::Individual);
-                assert_eq!(person.forename.as_deref(), Some("Magnus"));
-                assert_eq!(person.surname.as_deref(), Some("Manske"));
-                assert_eq!(person.gender, [gnd::Gender::Male]);
-                assert_eq!(person.date_of_birth, Some(GndDate::Year(1974)));
-                let place_of_birth = person.place_of_birth.as_ref().unwrap();
-                assert_eq!(place_of_birth.id.as_str(), "4031483-2");
-                assert_eq!(place_of_birth.label, None);
-                assert!(
-                    person
-                        .occupations
-                        .iter()
-                        .any(|link| link.id.as_str() == "4131826-2" && link.label.is_none())
-                );
-                assert_eq!(person.academic_degrees, ["Dr."]);
-            }
-            other => panic!("expected a person, got {other:?}"),
-        }
+        let person = person(&record);
+        assert_eq!(person.kind, PersonKind::Individual);
+        assert_eq!(person.forename.as_deref(), Some("Magnus"));
+        assert_eq!(person.surname.as_deref(), Some("Manske"));
+        assert_eq!(person.gender, [gnd::Gender::Male]);
+        assert_eq!(person.date_of_birth, Some(GndDate::Year(1974)));
+        let place_of_birth = person.place_of_birth.as_ref().unwrap();
+        assert_eq!(place_of_birth.id.as_str(), "4031483-2");
+        assert_eq!(place_of_birth.label, None);
+        assert!(
+            person
+                .occupations
+                .iter()
+                .any(|link| link.id.as_str() == "4131826-2" && link.label.is_none())
+        );
+        assert_eq!(person.academic_degrees, ["Dr."]);
     }
 
     #[test]
@@ -360,14 +356,10 @@ mod dnb {
             Some(DescriptionLevel::Level6)
         );
 
-        match &record.entity {
-            Entity::NamePlaceholder(placeholder) => {
-                assert_eq!(placeholder.name, "Lebreton, Maria Magdalena");
-                assert_eq!(placeholder.forename.as_deref(), Some("Maria Magdalena"));
-                assert_eq!(placeholder.surname.as_deref(), Some("Lebreton"));
-            }
-            other => panic!("expected a name placeholder, got {other:?}"),
-        }
+        let placeholder = name_placeholder(&record);
+        assert_eq!(placeholder.name, "Lebreton, Maria Magdalena");
+        assert_eq!(placeholder.forename.as_deref(), Some("Maria Magdalena"));
+        assert_eq!(placeholder.surname.as_deref(), Some("Lebreton"));
     }
 
     #[test]
@@ -381,15 +373,11 @@ mod dnb {
         assert_eq!(record.same_as.len(), 1);
         assert_eq!(record.same_as[0].authority, Some(Authority::Viaf));
 
-        match &record.entity {
-            Entity::ConferenceOrEvent(event) => {
-                assert_eq!(event.periods[0].start, Some(GndDate::Date(2018, 9, 7)));
-                assert_eq!(event.periods[0].end, Some(GndDate::Date(2018, 9, 9)));
-                assert_eq!(event.places[0].id.as_str(), "4049081-6");
-                assert_eq!(event.places[0].label, None);
-            }
-            other => panic!("expected an event, got {other:?}"),
-        }
+        let event = event(&record);
+        assert_eq!(event.periods[0].start, Some(GndDate::Date(2018, 9, 7)));
+        assert_eq!(event.periods[0].end, Some(GndDate::Date(2018, 9, 9)));
+        assert_eq!(event.places[0].id.as_str(), "4049081-6");
+        assert_eq!(event.places[0].label, None);
     }
 
     #[test]
@@ -408,14 +396,10 @@ mod dnb {
         assert!(record.was_merged_from(&id("2015732-0")));
         assert_eq!(record.homepage, ["https://www.stadt-koeln.de/"]);
 
-        match &record.entity {
-            Entity::Place(place) => {
-                assert_eq!(place.coordinates.len(), 1);
-                assert!((place.coordinates[0].longitude - 6.95).abs() < 1e-9);
-                assert_eq!(place.abbreviated_name.as_deref(), Some("CCAA"));
-            }
-            other => panic!("expected a place, got {other:?}"),
-        }
+        let place = place(&record);
+        assert_eq!(place.coordinates.len(), 1);
+        assert!((place.coordinates[0].longitude - 6.95).abs() < 1e-9);
+        assert_eq!(place.abbreviated_name.as_deref(), Some("CCAA"));
     }
 
     #[test]
@@ -425,20 +409,16 @@ mod dnb {
                 .unwrap();
 
         assert_eq!(record.types, vec![EntityType::CorporateBody]);
-        match &record.entity {
-            Entity::CorporateBody(corporate) => {
-                assert_eq!(corporate.date_of_founding, Some(GndDate::Year(1900)));
-                assert_eq!(corporate.date_of_termination, Some(GndDate::Year(2021)));
-                assert_eq!(corporate.abbreviated_name.as_deref(), Some("ASOR"));
-                assert!(
-                    corporate
-                        .successors
-                        .iter()
-                        .any(|link| link.id.as_str() == "1250431115")
-                );
-            }
-            other => panic!("expected a corporate body, got {other:?}"),
-        }
+        let corporate = corporate(&record);
+        assert_eq!(corporate.date_of_founding, Some(GndDate::Year(1900)));
+        assert_eq!(corporate.date_of_termination, Some(GndDate::Year(2021)));
+        assert_eq!(corporate.abbreviated_name.as_deref(), Some("ASOR"));
+        assert!(
+            corporate
+                .successors
+                .iter()
+                .any(|link| link.id.as_str() == "1250431115")
+        );
     }
 
     #[test]
