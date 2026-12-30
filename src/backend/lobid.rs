@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    dedup_external_links, dedup_links, fragment, is_wikipedia, parse_deprecated_ids, parse_wkt,
-    split_preferred_name,
+    dedup_external_links, dedup_links, fragment, is_wikipedia, normalise_relations,
+    parse_deprecated_ids, parse_wkt, split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -435,7 +435,6 @@ fn record_meta(dto: &RecordDto) -> RecordMeta {
 
 fn relations_from_extra(extra: &HashMap<String, Value>) -> Vec<Relation> {
     let mut relations = Vec::new();
-    let mut seen = HashSet::new();
     for (key, value) in extra {
         let Some(kind) = RelationKind::parse(key) else {
             continue;
@@ -444,16 +443,12 @@ fn relations_from_extra(extra: &HashMap<String, Value>) -> Vec<Relation> {
             continue;
         };
         for item in items {
-            let Some(target) = link_from_json(item) else {
-                continue;
-            };
-            if seen.insert((kind, target.id.clone())) {
+            if let Some(target) = link_from_json(item) {
                 relations.push(Relation { kind, target });
             }
         }
     }
-    relations.sort_by(|a, b| (a.kind, &a.target.id).cmp(&(b.kind, &b.target.id)));
-    relations
+    normalise_relations(relations)
 }
 
 fn link_from_json(value: &Value) -> Option<Link> {

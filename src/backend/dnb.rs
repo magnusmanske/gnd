@@ -1,11 +1,9 @@
-use std::collections::HashSet;
-
 use oxrdf::{NamedOrBlankNode, Term};
 use oxttl::TurtleParser;
 
 use super::{
-    dedup_external_links, dedup_links, external_link, fragment, is_wikipedia, parse_deprecated_ids,
-    parse_wkt, split_preferred_name,
+    dedup_external_links, dedup_links, external_link, fragment, is_wikipedia, normalise_relations,
+    parse_deprecated_ids, parse_wkt, split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -227,7 +225,6 @@ impl Graph {
 
     fn relations(&self, subject: &str) -> Vec<Relation> {
         let mut relations = Vec::new();
-        let mut seen = HashSet::new();
         for triple in &self.triples {
             if triple.subject != subject {
                 continue;
@@ -236,13 +233,10 @@ impl Graph {
                 continue;
             };
             for target in self.link_object(&triple.object) {
-                if seen.insert((kind, target.id.clone())) {
-                    relations.push(Relation { kind, target });
-                }
+                relations.push(Relation { kind, target });
             }
         }
-        relations.sort_by(|a, b| (a.kind, &a.target.id).cmp(&(b.kind, &b.target.id)));
-        relations
+        normalise_relations(relations)
     }
 
     fn coordinates(&self, subject: &str) -> Vec<Coordinates> {

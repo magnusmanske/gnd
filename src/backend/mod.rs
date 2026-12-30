@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::hash::Hash;
 
 use crate::id::GndId;
-use crate::model::{Coordinates, ExternalLink, Link};
+use crate::model::{Coordinates, ExternalLink, Link, Relation};
 use crate::vocab::Authority;
 
 pub(crate) mod lobid;
@@ -67,6 +67,15 @@ pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
 
 pub(crate) fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
     dedup_by_key(values, |id| id.clone())
+}
+
+/// Removes duplicate relations and sorts them by kind and target ID.
+pub(crate) fn normalise_relations(relations: impl IntoIterator<Item = Relation>) -> Vec<Relation> {
+    let mut relations = dedup_by_key(relations, |relation| {
+        (relation.kind, relation.target.id.clone())
+    });
+    relations.sort_by(|a, b| (a.kind, &a.target.id).cmp(&(b.kind, &b.target.id)));
+    relations
 }
 
 /// Parses and deduplicates deprecated IDs, dropping the current ID itself.
