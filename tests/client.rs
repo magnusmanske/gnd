@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use gnd::{Backend, Client, EntityType, Error, GndId, IdStatus};
+use gnd::{Backend, Client, ClientBuilder, EntityType, Error, GndId, IdStatus};
 use wiremock::matchers::{method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -11,11 +11,12 @@ fn id(value: &str) -> GndId {
     value.parse().unwrap()
 }
 
+fn builder(server: &MockServer) -> ClientBuilder {
+    Client::builder().base_url(Backend::Lobid, server.uri())
+}
+
 fn client(server: &MockServer) -> Client {
-    Client::builder()
-        .base_url(Backend::Lobid, server.uri())
-        .build()
-        .unwrap()
+    builder(server).build().unwrap()
 }
 
 async fn mount(server: &MockServer, route: &str, response: ResponseTemplate) {
@@ -251,11 +252,7 @@ async fn search_uses_lobid_query_parameters() {
 }
 
 fn instant_retry_client(server: &MockServer) -> Client {
-    Client::builder()
-        .base_url(Backend::Lobid, server.uri())
-        .retry_delay(Duration::ZERO)
-        .build()
-        .unwrap()
+    builder(server).retry_delay(Duration::ZERO).build().unwrap()
 }
 
 #[tokio::test]
@@ -287,8 +284,7 @@ async fn respects_configured_max_retries() {
     let server = MockServer::start().await;
     mount(&server, "/gnd/132539691.json", ResponseTemplate::new(429)).await;
 
-    let client = Client::builder()
-        .base_url(Backend::Lobid, server.uri())
+    let client = builder(&server)
         .max_retries(1)
         .retry_delay(Duration::ZERO)
         .build()
@@ -323,8 +319,7 @@ async fn zero_retries_disables_retrying() {
     let server = MockServer::start().await;
     mount(&server, "/gnd/132539691.json", ResponseTemplate::new(429)).await;
 
-    let client = Client::builder()
-        .base_url(Backend::Lobid, server.uri())
+    let client = builder(&server)
         .max_retries(0)
         .retry_delay(Duration::ZERO)
         .build()
@@ -409,8 +404,7 @@ async fn paces_requests_to_the_same_host() {
     )
     .await;
 
-    let client = Client::builder()
-        .base_url(Backend::Lobid, server.uri())
+    let client = builder(&server)
         .min_request_interval(Duration::from_millis(50))
         .build()
         .unwrap();
@@ -430,8 +424,7 @@ mod dnb {
     const DNB_PERSON: &str = include_str!("fixtures/dnb/person_132539691.ttl");
 
     fn lobid_with_dnb_fallback(server: &MockServer) -> Client {
-        Client::builder()
-            .base_url(Backend::Lobid, server.uri())
+        builder(server)
             .fallback(Backend::Dnb)
             .base_url(Backend::Dnb, server.uri())
             .build()
@@ -526,11 +519,7 @@ mod dnb {
             .mount(&server)
             .await;
 
-        let client = Client::builder()
-            .base_url(Backend::Lobid, server.uri())
-            .user_agent("my-tool/1.0")
-            .build()
-            .unwrap();
+        let client = builder(&server).user_agent("my-tool/1.0").build().unwrap();
         client.get(&id("132539691")).await.unwrap();
     }
 }
