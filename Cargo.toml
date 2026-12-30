@@ -1,6 +1,6 @@
 [package]
 name = "gnd"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Magnus Manske <magnusmanske@proton.me>"]
 edition = "2024"
 description = "Read-only access to the Gemeinsame Normdatei (GND/DNB/lobid-gnd)"
