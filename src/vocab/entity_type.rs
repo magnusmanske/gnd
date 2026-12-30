@@ -251,16 +251,15 @@ impl EntityCategory {
 
     /// The IRI of the category's base class.
     pub const fn iri(self) -> &'static str {
+        use EntityType::*;
         match self {
-            Self::Person => "https://d-nb.info/standards/elementset/gnd#Person",
-            Self::Family => "https://d-nb.info/standards/elementset/gnd#Family",
-            Self::CorporateBody => "https://d-nb.info/standards/elementset/gnd#CorporateBody",
-            Self::ConferenceOrEvent => {
-                "https://d-nb.info/standards/elementset/gnd#ConferenceOrEvent"
-            }
-            Self::Place => "https://d-nb.info/standards/elementset/gnd#PlaceOrGeographicName",
-            Self::Work => "https://d-nb.info/standards/elementset/gnd#Work",
-            Self::SubjectHeading => "https://d-nb.info/standards/elementset/gnd#SubjectHeading",
+            Self::Person => Person.iri(),
+            Self::Family => Family.iri(),
+            Self::CorporateBody => CorporateBody.iri(),
+            Self::ConferenceOrEvent => ConferenceOrEvent.iri(),
+            Self::Place => PlaceOrGeographicName.iri(),
+            Self::Work => Work.iri(),
+            Self::SubjectHeading => SubjectHeading.iri(),
         }
     }
 
