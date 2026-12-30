@@ -1,3 +1,8 @@
+/// The part after `#` in an IRI, or the whole value when there is none.
+pub(crate) fn local_fragment(value: &str) -> &str {
+    value.rsplit_once('#').map_or(value, |(_, local)| local)
+}
+
 /// Implements `Display`, `FromStr` and serde for a vocabulary enum that
 /// provides `local_name(self)` and `parse(&str)`.
 macro_rules! named_enum_impls {
@@ -73,14 +78,12 @@ macro_rules! iri_enum {
 
             /// The part of the IRI after `#`.
             pub fn local_name(self) -> &'static str {
-                let iri = self.iri();
-                iri.rsplit_once('#').map_or(iri, |(_, local)| local)
+                $crate::vocab::local_fragment(self.iri())
             }
 
             /// Parses an IRI or a fragment. Returns `None` for unknown values.
             pub fn parse(value: &str) -> Option<Self> {
-                let value = value.trim();
-                let local = value.rsplit_once('#').map_or(value, |(_, local)| local);
+                let local = $crate::vocab::local_fragment(value.trim());
                 Self::ALL
                     .iter()
                     .copied()

@@ -66,8 +66,7 @@ impl PersonKind {
 
     /// Parses a human-readable name, GND class name or IRI.
     pub fn parse(value: &str) -> Option<Self> {
-        let value = value.trim();
-        let local = value.rsplit_once('#').map_or(value, |(_, local)| local);
+        let local = crate::vocab::local_fragment(value.trim());
         match local {
             "Individual" | "DifferentiatedPerson" | "Person" => Some(Self::Individual),
             "Pseudonym" => Some(Self::Pseudonym),
