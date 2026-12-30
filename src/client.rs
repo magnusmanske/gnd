@@ -239,15 +239,17 @@ impl Client {
     async fn fetch_bytes_once(&self, backend: Backend, id: &GndId) -> Result<Vec<u8>, Error> {
         let base_host = self.base_url(backend).host_str();
         let mut url = self.request_url(backend, id)?;
+        let mut redirects = 0;
 
-        for hop in 0..=MAX_REDIRECTS {
+        loop {
             let response = self.send_request(backend, &url).await?;
             let status = response.status();
 
             if status.is_redirection() {
-                if hop == MAX_REDIRECTS {
+                if redirects == MAX_REDIRECTS {
                     return Err(Error::TooManyRedirects(id.clone()));
                 }
+                redirects += 1;
                 url = redirect_target(&url, &response, id, base_host)?;
                 continue;
             }
@@ -260,8 +262,6 @@ impl Client {
             }
             return Ok(response.bytes().await?.to_vec());
         }
-
-        Err(Error::TooManyRedirects(id.clone()))
     }
 
     async fn send_request(&self, backend: Backend, url: &Url) -> Result<reqwest::Response, Error> {
