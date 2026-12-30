@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    dedup_external_links, dedup_links, fragment, is_wikipedia, normalise_relations,
-    parse_deprecated_ids, parse_wkt, primary_category, split_preferred_name,
+    dedup_external_links, dedup_links, dedup_strings, fragment, fragments, is_wikipedia,
+    normalise_relations, parse_deprecated_ids, parse_wkt, primary_category, split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -216,11 +216,11 @@ impl TryFrom<RecordDto> for Record {
                 .iter()
                 .filter_map(|link| link.id.clone())
                 .collect(),
-            geographic_area_codes: dto
-                .geographic_area_code
-                .iter()
-                .filter_map(|link| link.id.as_deref().and_then(fragment).map(str::to_owned))
-                .collect(),
+            geographic_area_codes: fragments(
+                dto.geographic_area_code
+                    .iter()
+                    .filter_map(|link| link.id.as_deref()),
+            ),
             subject_categories: subject_categories(&dto.gnd_subject_category),
             biographical_info: dto.biographical_or_historical_information.clone(),
             meta: record_meta(&dto),
@@ -301,11 +301,11 @@ fn build_entity(
         EntityCategory::Work => Entity::Work(Work {
             first_authors: unique_links(&dto.first_author),
             forms: unique_links(&dto.form_of_work_and_expression),
-            language_codes: dto
-                .language_code
-                .iter()
-                .filter_map(|link| link.id.as_deref().and_then(fragment).map(str::to_owned))
-                .collect(),
+            language_codes: fragments(
+                dto.language_code
+                    .iter()
+                    .filter_map(|link| link.id.as_deref()),
+            ),
             date_of_publication: first_string(&dto.date_of_publication).map(Period::parse),
             preceding_works: unique_links(&dto.preceding_work),
             related_works: unique_links(&dto.related_work),
@@ -393,14 +393,13 @@ fn subject_categories(values: &[LinkDto]) -> Vec<SubjectCategory> {
 }
 
 fn wikipedia_urls(dto: &RecordDto) -> Vec<String> {
-    let mut seen = HashSet::new();
-    dto.wikipedia
-        .iter()
-        .chain(&dto.same_as)
-        .filter_map(|link| link.id.as_deref())
-        .filter(|url| is_wikipedia(url) && seen.insert((*url).to_owned()))
-        .map(str::to_owned)
-        .collect()
+    dedup_strings(
+        dto.wikipedia
+            .iter()
+            .chain(&dto.same_as)
+            .filter_map(|link| link.id.as_deref())
+            .filter(|url| is_wikipedia(url)),
+    )
 }
 
 fn external_links(values: &[LinkDto]) -> Vec<ExternalLink> {

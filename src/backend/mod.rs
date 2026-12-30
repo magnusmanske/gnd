@@ -23,6 +23,25 @@ pub(crate) fn non_empty(value: &str) -> Option<&str> {
     (!value.is_empty()).then_some(value)
 }
 
+/// Extracts the fragment from each IRI, dropping those without one.
+pub(crate) fn fragments<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    values
+        .into_iter()
+        .filter_map(fragment)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Removes duplicate strings, preserving first-seen order.
+pub(crate) fn dedup_strings<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    values
+        .into_iter()
+        .filter(|value| seen.insert(*value))
+        .map(str::to_owned)
+        .collect()
+}
+
 pub(crate) fn is_wikipedia(url: &str) -> bool {
     url.to_ascii_lowercase().contains("wikipedia.org")
 }

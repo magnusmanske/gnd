@@ -2,8 +2,9 @@ use oxrdf::{NamedOrBlankNode, Term};
 use oxttl::TurtleParser;
 
 use super::{
-    dedup_external_links, dedup_links, external_link, fragment, is_wikipedia, normalise_relations,
-    parse_deprecated_ids, parse_wkt, primary_category, split_preferred_name,
+    dedup_external_links, dedup_links, dedup_strings, external_link, fragment, fragments,
+    is_wikipedia, normalise_relations, parse_deprecated_ids, parse_wkt, primary_category,
+    split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -343,11 +344,7 @@ impl Graph {
             EntityCategory::Work => Entity::Work(Work {
                 first_authors: self.links(subject, "firstAuthor"),
                 forms: self.links(subject, "formOfWorkAndExpression"),
-                language_codes: self
-                    .iris(subject, "languageCode")
-                    .filter_map(fragment)
-                    .map(str::to_owned)
-                    .collect(),
+                language_codes: fragments(self.iris(subject, "languageCode")),
                 date_of_publication: self.first_period(subject, "dateOfPublication"),
                 preceding_works: self.links(subject, "precedingWork"),
                 related_works: self.links(subject, "relatedWork"),
@@ -389,16 +386,12 @@ impl Graph {
         predicates: [&str; 2],
         matches: impl Fn(&str) -> bool,
     ) -> Vec<String> {
-        let mut urls = Vec::new();
-        for url in predicates
-            .into_iter()
-            .flat_map(|predicate| self.iris(subject, predicate))
-        {
-            if matches(url) && !urls.iter().any(|known| known == url) {
-                urls.push(url.to_owned());
-            }
-        }
-        urls
+        dedup_strings(
+            predicates
+                .into_iter()
+                .flat_map(|predicate| self.iris(subject, predicate))
+                .filter(|url| matches(url)),
+        )
     }
 
     fn wikipedia(&self, subject: &str) -> Vec<String> {
@@ -459,11 +452,7 @@ pub(crate) fn parse_turtle(turtle: &str) -> Result<Record, Error> {
         same_as: graph.same_as(subject),
         wikipedia: graph.wikipedia(subject),
         homepage: graph.homepage(subject),
-        geographic_area_codes: graph
-            .iris(subject, "geographicAreaCode")
-            .filter_map(fragment)
-            .map(str::to_owned)
-            .collect(),
+        geographic_area_codes: fragments(graph.iris(subject, "geographicAreaCode")),
         subject_categories: graph
             .iris(subject, "gndSubjectCategory")
             .filter_map(fragment)
