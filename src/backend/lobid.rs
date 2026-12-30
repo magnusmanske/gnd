@@ -4,7 +4,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    dedup_ids, dedup_links, external_link, fragment, is_wikipedia, parse_wkt, split_preferred_name,
+    dedup_links, external_link, fragment, is_wikipedia, parse_deprecated_ids, parse_wkt,
+    split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -127,13 +128,13 @@ pub(crate) struct RecordDto {
     pub extra: HashMap<String, Value>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub(crate) struct LinkDto {
     pub id: Option<String>,
     pub label: Option<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct NameEntityDto {
     #[serde(default)]
@@ -142,7 +143,7 @@ pub(crate) struct NameEntityDto {
     surname: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DescribedByDto {
     date_created: Option<String>,
@@ -151,7 +152,7 @@ pub(crate) struct DescribedByDto {
     description_level: Option<LinkDto>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GeometryDto {
     #[serde(default, rename = "asWKT")]
@@ -204,12 +205,7 @@ impl TryFrom<RecordDto> for Record {
 
         Ok(Self {
             id: id.clone(),
-            deprecated_ids: dedup_ids(
-                dto.deprecated_uri
-                    .iter()
-                    .filter_map(|uri| uri.parse::<GndId>().ok())
-                    .filter(|deprecated| deprecated != &id),
-            ),
+            deprecated_ids: parse_deprecated_ids(&dto.deprecated_uri, &id),
             types,
             preferred_name,
             variant_names: dto
