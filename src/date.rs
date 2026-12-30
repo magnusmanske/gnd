@@ -21,11 +21,9 @@ impl GndDate {
     /// [`GndDate::Text`].
     pub fn parse(value: &str) -> Self {
         let trimmed = value.trim();
-        if let Some(date) = parse_iso(trimmed).or_else(|| parse_dotted(trimmed)) {
-            date
-        } else {
-            Self::Text(value.to_owned())
-        }
+        parse_iso(trimmed)
+            .or_else(|| parse_dotted(trimmed))
+            .unwrap_or_else(|| Self::Text(value.to_owned()))
     }
 }
 
@@ -90,8 +88,7 @@ fn parse_u8(value: &str) -> Option<u8> {
     if value.is_empty() || value.len() > 2 {
         return None;
     }
-    let parsed: u8 = value.parse().ok()?;
-    Some(parsed)
+    value.parse().ok()
 }
 
 fn valid_month(month: u8) -> bool {
@@ -113,7 +110,6 @@ fn days_in_month(year: i32, month: u8) -> u8 {
 }
 
 fn is_leap_year(year: i32) -> bool {
-    let year = year.rem_euclid(400);
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 
@@ -131,11 +127,8 @@ impl fmt::Display for GndDate {
 }
 
 fn format_year(year: i32) -> String {
-    if year < 0 {
-        format!("-{:04}", year.unsigned_abs())
-    } else {
-        format!("{year:04}")
-    }
+    let sign = if year < 0 { "-" } else { "" };
+    format!("{sign}{:04}", year.unsigned_abs())
 }
 
 impl<'de> Deserialize<'de> for GndDate {
