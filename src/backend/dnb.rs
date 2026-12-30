@@ -118,9 +118,19 @@ impl Graph {
     }
 
     fn links(&self, subject: &str, predicate: &str) -> Vec<Link> {
-        self.objects(subject, predicate)
-            .flat_map(|object| self.link_object(object))
-            .collect()
+        dedup_links(
+            self.objects(subject, predicate)
+                .flat_map(|object| self.link_object(object)),
+        )
+    }
+
+    /// Collects deduplicated links from several predicates, preserving order.
+    fn links_any(&self, subject: &str, predicates: &[&str]) -> Vec<Link> {
+        dedup_links(
+            predicates
+                .iter()
+                .flat_map(|predicate| self.links(subject, predicate)),
+        )
     }
 
     fn link_object(&self, object: &Object) -> Vec<Link> {
@@ -284,42 +294,42 @@ impl Graph {
                         date_of_death: self.first_date(subject, "dateOfDeath"),
                         place_of_birth: self.links(subject, "placeOfBirth").into_iter().next(),
                         place_of_death: self.links(subject, "placeOfDeath").into_iter().next(),
-                        places_of_activity: dedup_links(self.links(subject, "placeOfActivity")),
+                        places_of_activity: self.links(subject, "placeOfActivity"),
                         period_of_activity: self.first_period(subject, "periodOfActivity"),
-                        occupations: dedup_links(self.links(subject, "professionOrOccupation")),
-                        fields_of_study: dedup_links(self.links(subject, "fieldOfStudy")),
-                        affiliations: dedup_links(self.links(subject, "affiliation")),
+                        occupations: self.links(subject, "professionOrOccupation"),
+                        fields_of_study: self.links(subject, "fieldOfStudy"),
+                        affiliations: self.links(subject, "affiliation"),
                         academic_degrees: self.literals(subject, "academicDegree"),
                         relations: self.relations(subject),
                     })
                 }
             }
             EntityCategory::Family => Entity::Family(Family {
-                places_of_activity: dedup_links(self.links(subject, "placeOfActivity")),
+                places_of_activity: self.links(subject, "placeOfActivity"),
                 relations: self.relations(subject),
             }),
             EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
-                place_of_business: dedup_links(self.links(subject, "placeOfBusiness")),
+                place_of_business: self.links(subject, "placeOfBusiness"),
                 date_of_founding: self.first_date(subject, "dateOfEstablishment"),
                 date_of_termination: self.first_date(subject, "dateOfTermination"),
-                predecessors: dedup_links(self.links(subject, "precedingCorporateBody")),
-                successors: dedup_links(self.links(subject, "succeedingCorporateBody")),
-                members: dedup_links(self.links(subject, "member")),
-                affiliations: dedup_links(self.links(subject, "affiliation")),
+                predecessors: self.links(subject, "precedingCorporateBody"),
+                successors: self.links(subject, "succeedingCorporateBody"),
+                members: self.links(subject, "member"),
+                affiliations: self.links(subject, "affiliation"),
                 abbreviated_name: self
                     .first_literal(subject, "abbreviatedNameForTheCorporateBody")
                     .map(str::to_owned),
                 relations: self.relations(subject),
             }),
             EntityCategory::ConferenceOrEvent => Entity::ConferenceOrEvent(ConferenceOrEvent {
-                places: dedup_links(self.links(subject, "placeOfConferenceOrEvent")),
+                places: self.links(subject, "placeOfConferenceOrEvent"),
                 periods: self
                     .literals(subject, "dateOfConferenceOrEvent")
                     .into_iter()
                     .map(Period::parse)
                     .collect(),
-                organizers: dedup_links(self.links(subject, "organizerOrHost")),
-                participants: dedup_links(self.links(subject, "participant")),
+                organizers: self.links(subject, "organizerOrHost"),
+                participants: self.links(subject, "participant"),
                 relations: self.relations(subject),
             }),
             EntityCategory::Place => Entity::Place(Place {
@@ -331,33 +341,37 @@ impl Graph {
                 relations: self.relations(subject),
             }),
             EntityCategory::Work => Entity::Work(Work {
-                first_authors: dedup_links(self.links(subject, "firstAuthor")),
-                forms: dedup_links(self.links(subject, "formOfWorkAndExpression")),
+                first_authors: self.links(subject, "firstAuthor"),
+                forms: self.links(subject, "formOfWorkAndExpression"),
                 language_codes: self
                     .iris(subject, "languageCode")
                     .filter_map(fragment)
                     .map(str::to_owned)
                     .collect(),
                 date_of_publication: self.first_period(subject, "dateOfPublication"),
-                preceding_works: dedup_links(self.links(subject, "precedingWork")),
-                related_works: dedup_links(self.links(subject, "relatedWork")),
-                literary_sources: dedup_links(self.links(subject, "literarySource")),
+                preceding_works: self.links(subject, "precedingWork"),
+                related_works: self.links(subject, "relatedWork"),
+                literary_sources: self.links(subject, "literarySource"),
                 using_instructions: self.literals(subject, "usingInstructions"),
                 relations: self.relations(subject),
             }),
             EntityCategory::SubjectHeading => Entity::SubjectHeading(SubjectHeading {
-                related_terms: dedup_links(self.links(subject, "relatedTerm")),
-                broader_terms: dedup_links(
-                    self.links(subject, "broaderTermGeneral")
-                        .into_iter()
-                        .chain(self.links(subject, "broaderTermPartitive"))
-                        .chain(self.links(subject, "broaderTermInstantial")),
+                related_terms: self.links(subject, "relatedTerm"),
+                broader_terms: self.links_any(
+                    subject,
+                    &[
+                        "broaderTermGeneral",
+                        "broaderTermPartitive",
+                        "broaderTermInstantial",
+                    ],
                 ),
-                narrower_terms: dedup_links(
-                    self.links(subject, "narrowerTermGeneral")
-                        .into_iter()
-                        .chain(self.links(subject, "narrowerTermPartitive"))
-                        .chain(self.links(subject, "narrowerTermInstantial")),
+                narrower_terms: self.links_any(
+                    subject,
+                    &[
+                        "narrowerTermGeneral",
+                        "narrowerTermPartitive",
+                        "narrowerTermInstantial",
+                    ],
                 ),
                 close_matches: self
                     .iris(subject, "closeMatch")
