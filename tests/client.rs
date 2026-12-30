@@ -251,6 +251,57 @@ async fn search_uses_lobid_query_parameters() {
     assert_eq!(result.records[0].id.as_str(), "132539691");
 }
 
+#[tokio::test]
+async fn search_applies_raw_filters() {
+    let server = MockServer::start().await;
+    let body = format!(r#"{{"totalItems": 1, "member": [{PERSON}]}}"#);
+    mount(
+        &server,
+        "/gnd/search",
+        ResponseTemplate::new(200).set_body_string(body),
+    )
+    .await;
+
+    client(&server)
+        .search("Manske")
+        .filter("geographicAreaCode.id:XA-DE")
+        .filter("professionOrOccupation.id:4131826-2")
+        .send()
+        .await
+        .unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let request = requests.first().unwrap();
+    let filters: Vec<String> = request
+        .url
+        .query_pairs()
+        .filter(|(key, _)| key == "filter")
+        .map(|(_, value)| value.into_owned())
+        .collect();
+    assert_eq!(
+        filters,
+        vec![
+            "geographicAreaCode.id:XA-DE".to_owned(),
+            "professionOrOccupation.id:4131826-2".to_owned()
+        ]
+    );
+}
+
+#[tokio::test]
+async fn search_reports_http_errors() {
+    let server = MockServer::start().await;
+    mount(&server, "/gnd/search", ResponseTemplate::new(503)).await;
+
+    assert!(matches!(
+        instant_retry_client(&server)
+            .search("Manske")
+            .send()
+            .await
+            .unwrap_err(),
+        Error::Status(status) if status.as_u16() == 503
+    ));
+}
+
 fn instant_retry_client(server: &MockServer) -> Client {
     builder(server).retry_delay(Duration::ZERO).build().unwrap()
 }
@@ -416,6 +467,163 @@ async fn paces_requests_to_the_same_host() {
     assert!(start.elapsed() >= Duration::from_millis(40));
 }
 
+#[tokio::test]
+async fn resolve_final_reports_not_found() {
+    let server = MockServer::start().await;
+    mount(&server, "/gnd/999999999.json", ResponseTemplate::new(404)).await;
+
+    assert_eq!(
+        client(&server)
+            .resolve_final(&id("999999999"))
+            .await
+            .unwrap(),
+        IdStatus::NotFound
+    );
+}
+
+#[tokio::test]
+async fn resolve_final_propagates_status_errors() {
+    let server = MockServer::start().await;
+    mount(&server, "/gnd/132539691.json", ResponseTemplate::new(500)).await;
+
+    assert!(matches!(
+        client(&server)
+            .resolve_final(&id("132539691"))
+            .await
+            .unwrap_err(),
+        Error::Status(status) if status.as_u16() == 500
+    ));
+}
+
+#[tokio::test]
+async fn get_rejects_invalid_utf8() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        "/gnd/132539691.json",
+        ResponseTemplate::new(200).set_body_bytes(vec![0xff, 0xfe]),
+    )
+    .await;
+
+    assert!(matches!(
+        client(&server).get(&id("132539691")).await.unwrap_err(),
+        Error::Parse(_)
+    ));
+}
+
+#[tokio::test]
+async fn rejects_redirects_without_location() {
+    let server = MockServer::start().await;
+    mount(&server, "/gnd/132539691.json", ResponseTemplate::new(301)).await;
+
+    assert!(matches!(
+        client(&server).get(&id("132539691")).await.unwrap_err(),
+        Error::Redirect(_)
+    ));
+}
+
+#[tokio::test]
+async fn resolve_rejects_invalid_redirect_ids() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        "/gnd/132539691.json",
+        ResponseTemplate::new(301).insert_header("Location", "/gnd/bad!id"),
+    )
+    .await;
+
+    assert!(matches!(
+        client(&server).resolve(&id("132539691")).await.unwrap_err(),
+        Error::Parse(_)
+    ));
+}
+
+#[tokio::test]
+async fn rejects_unparseable_redirect_locations() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        "/gnd/132539691.json",
+        ResponseTemplate::new(301).insert_header("Location", "http://["),
+    )
+    .await;
+
+    assert!(matches!(
+        client(&server).get(&id("132539691")).await.unwrap_err(),
+        Error::Redirect(_)
+    ));
+}
+
+#[tokio::test]
+async fn rejects_redirects_to_other_schemes() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        "/gnd/132539691.json",
+        ResponseTemplate::new(301).insert_header("Location", "ftp://d-nb.info/gnd/132539691"),
+    )
+    .await;
+
+    assert!(matches!(
+        client(&server).get(&id("132539691")).await.unwrap_err(),
+        Error::Redirect(_)
+    ));
+}
+
+#[test]
+fn rejects_invalid_base_urls() {
+    assert!(matches!(
+        Client::builder()
+            .base_url(Backend::Lobid, "not a url")
+            .build(),
+        Err(Error::Parse(_))
+    ));
+    #[cfg(feature = "dnb")]
+    assert!(matches!(
+        Client::builder()
+            .base_url(Backend::Dnb, "not a url")
+            .build(),
+        Err(Error::Parse(_))
+    ));
+}
+
+#[tokio::test]
+async fn uses_supplied_http_client() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        "/gnd/132539691.json",
+        ResponseTemplate::new(200).set_body_string(PERSON),
+    )
+    .await;
+
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let client = builder(&server).http_client(http).build().unwrap();
+    let record = client.get(&id("132539691")).await.unwrap();
+    assert_eq!(record.id.as_str(), "132539691");
+}
+
+#[tokio::test]
+async fn retries_transient_transport_errors() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    drop(listener);
+
+    let client = Client::builder()
+        .base_url(Backend::Lobid, format!("http://{address}"))
+        .max_retries(1)
+        .retry_delay(Duration::ZERO)
+        .build()
+        .unwrap();
+    assert!(matches!(
+        client.get(&id("132539691")).await.unwrap_err(),
+        Error::Http(_)
+    ));
+}
+
 #[cfg(feature = "dnb")]
 mod dnb {
     use super::*;
@@ -521,5 +729,48 @@ mod dnb {
 
         let client = builder(&server).user_agent("my-tool/1.0").build().unwrap();
         client.get(&id("132539691")).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn fallback_not_found_returns_original_id() {
+        let server = MockServer::start().await;
+        mount(&server, "/gnd/999999999.json", ResponseTemplate::new(404)).await;
+        mount(
+            &server,
+            "/gnd/999999999/about/lds.ttl",
+            ResponseTemplate::new(404),
+        )
+        .await;
+
+        assert!(matches!(
+            lobid_with_dnb_fallback(&server)
+                .get(&id("999999999"))
+                .await
+                .unwrap_err(),
+            Error::NotFound(missing) if missing.as_str() == "999999999"
+        ));
+    }
+
+    #[tokio::test]
+    async fn fallback_errors_are_returned() {
+        let server = MockServer::start().await;
+        mount(&server, "/gnd/999999999.json", ResponseTemplate::new(404)).await;
+        mount(
+            &server,
+            "/gnd/999999999/about/lds.ttl",
+            ResponseTemplate::new(500),
+        )
+        .await;
+
+        let client = builder(&server)
+            .fallback(Backend::Dnb)
+            .base_url(Backend::Dnb, server.uri())
+            .max_retries(0)
+            .build()
+            .unwrap();
+        assert!(matches!(
+            client.get(&id("999999999")).await.unwrap_err(),
+            Error::Status(status) if status.as_u16() == 500
+        ));
     }
 }

@@ -111,3 +111,159 @@ pub use entity_type::{EntityCategory, EntityType};
 pub use gender::Gender;
 pub use person::PersonKind;
 pub use relation::RelationKind;
+
+#[cfg(test)]
+mod tests {
+    use std::fmt::{Debug, Display};
+    use std::str::FromStr;
+
+    use serde::Serialize;
+    use serde::de::DeserializeOwned;
+
+    use super::*;
+
+    fn assert_round_trip<T>(value: T)
+    where
+        T: Copy + Debug + PartialEq + Display + FromStr + Serialize + DeserializeOwned,
+        T::Err: Debug,
+    {
+        assert_eq!(value.to_string().parse::<T>().unwrap(), value);
+        let json = serde_json::to_string(&value).unwrap();
+        assert_eq!(serde_json::from_str::<T>(&json).unwrap(), value);
+    }
+
+    fn assert_rejects_unknown<T>()
+    where
+        T: FromStr + DeserializeOwned,
+    {
+        assert!("definitely-not-a-gnd-term".parse::<T>().is_err());
+        assert!(serde_json::from_str::<T>("\"definitely-not-a-gnd-term\"").is_err());
+    }
+
+    #[test]
+    fn extracts_local_fragments() {
+        assert_eq!(local_fragment("https://example.org/vocab#Term"), "Term");
+        assert_eq!(local_fragment("Term"), "Term");
+    }
+
+    #[test]
+    fn entity_types_round_trip_and_parse_identifiers() {
+        for &entity_type in EntityType::ALL {
+            assert_round_trip(entity_type);
+            assert_eq!(EntityType::parse(entity_type.iri()), Some(entity_type));
+            assert_eq!(
+                EntityType::parse(entity_type.local_name()),
+                Some(entity_type)
+            );
+            let category = entity_type.category();
+            assert_eq!(
+                EntityCategory::parse(category.iri()),
+                Some(category),
+                "category IRI mismatch for {entity_type:?}"
+            );
+            assert_eq!(
+                EntityCategory::parse(category.local_name()),
+                Some(category),
+                "category name mismatch for {entity_type:?}"
+            );
+            for &supertype in entity_type.supertypes() {
+                assert_eq!(supertype.category(), category);
+            }
+            assert!(entity_type.specificity() >= 10);
+        }
+        assert_eq!(
+            EntityType::parse("  https://example.org/vocab#Work  "),
+            Some(EntityType::Work)
+        );
+        assert_eq!(EntityType::parse("AuthorityResource"), None);
+        assert_rejects_unknown::<EntityType>();
+    }
+
+    #[test]
+    fn entity_categories_round_trip() {
+        for &category in EntityCategory::ALL {
+            assert_round_trip(category);
+            assert_eq!(EntityCategory::parse(category.iri()), Some(category));
+            assert_eq!(EntityCategory::parse(category.local_name()), Some(category));
+        }
+        assert_eq!(
+            EntityCategory::parse("PlaceOrGeographicName"),
+            Some(EntityCategory::Place)
+        );
+        assert_eq!(EntityCategory::parse("Unknown"), None);
+        assert_rejects_unknown::<EntityCategory>();
+    }
+
+    #[test]
+    fn authority_terms_round_trip_and_match_urls() {
+        for &authority in Authority::ALL {
+            assert_round_trip(authority);
+            assert_eq!(Authority::from_url(authority.iri()), Some(authority));
+            assert_eq!(Authority::parse(authority.local_name()), Some(authority));
+            assert_eq!(
+                Authority::parse(&authority.local_name().to_ascii_uppercase()),
+                Some(authority)
+            );
+            assert_eq!(
+                Authority::parse(&format!("  {}  ", authority.local_name())),
+                Some(authority)
+            );
+        }
+        assert_eq!(Authority::from_url("https://example.org/thing"), None);
+        assert_eq!(Authority::parse("unknown"), None);
+        assert_rejects_unknown::<Authority>();
+    }
+
+    #[test]
+    fn description_levels_round_trip_and_number() {
+        for (index, &level) in DescriptionLevel::ALL.iter().enumerate() {
+            assert_round_trip(level);
+            assert_eq!(DescriptionLevel::parse(level.iri()), Some(level));
+            assert_eq!(usize::from(level.number()), index + 1);
+        }
+        assert_rejects_unknown::<DescriptionLevel>();
+    }
+
+    #[test]
+    fn person_kinds_round_trip_and_map_to_entity_types() {
+        for &kind in PersonKind::ALL {
+            assert_round_trip(kind);
+            assert_eq!(PersonKind::parse(kind.local_name()), Some(kind));
+            assert_eq!(PersonKind::parse(kind.iri()), Some(kind));
+            let entity_type = EntityType::parse(kind.iri()).unwrap();
+            assert_eq!(PersonKind::from_entity_type(entity_type), Some(kind));
+        }
+        assert_eq!(
+            PersonKind::from_entity_type(EntityType::Person),
+            Some(PersonKind::Individual)
+        );
+        assert_eq!(PersonKind::from_entity_type(EntityType::Work), None);
+        assert_eq!(PersonKind::parse("Person"), Some(PersonKind::Individual));
+        assert_eq!(
+            PersonKind::parse("RoyalOrMemberOfARoyalHouse"),
+            Some(PersonKind::Royal)
+        );
+        assert_eq!(PersonKind::parse("unknown"), None);
+        assert_eq!(PersonKind::from_entity_types(&[]), PersonKind::Individual);
+        assert_eq!(
+            PersonKind::from_entity_types(&[EntityType::Work, EntityType::Pseudonym]),
+            PersonKind::Pseudonym
+        );
+        assert_rejects_unknown::<PersonKind>();
+    }
+
+    #[test]
+    fn gender_and_relation_terms_round_trip() {
+        for &gender in Gender::ALL {
+            assert_round_trip(gender);
+            assert_eq!(Gender::parse(gender.iri()), Some(gender));
+        }
+        for &relation in RelationKind::ALL {
+            assert_round_trip(relation);
+            assert_eq!(RelationKind::parse(relation.local_name()), Some(relation));
+            assert_eq!(RelationKind::parse(relation.iri()), Some(relation));
+        }
+        assert_rejects_unknown::<Gender>();
+        assert_rejects_unknown::<RelationKind>();
+    }
+}

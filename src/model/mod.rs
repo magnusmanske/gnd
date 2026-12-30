@@ -236,3 +236,39 @@ impl Entity {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn localized_name_implements_text_conversions() {
+        let name = LocalizedName::new("Manske, Magnus", None);
+        assert_eq!(name.as_str(), "Manske, Magnus");
+        assert_eq!(name.as_ref(), "Manske, Magnus");
+        assert_eq!(name.to_string(), "Manske, Magnus");
+        assert_eq!(name, "Manske, Magnus");
+        let owned = String::from("Manske, Magnus");
+        assert_eq!(name, owned);
+        assert!(<LocalizedName as PartialEq<str>>::eq(
+            &name,
+            "Manske, Magnus"
+        ));
+        assert!(name != "Other");
+    }
+
+    #[test]
+    fn localized_name_matches_languages() {
+        let untagged = LocalizedName::new("Name", None);
+        assert!(untagged.matches_language("de"));
+        assert!(untagged.matches_language("ja"));
+
+        let german = LocalizedName::new("Name", Some("de-DE".to_owned()));
+        assert!(german.matches_language("DE"));
+        assert!(!german.matches_language("ja"));
+
+        let japanese = LocalizedName::new("Name", Some("ja".to_owned()));
+        assert!(japanese.matches_language("ja"));
+        assert!(!japanese.matches_language("de"));
+    }
+}

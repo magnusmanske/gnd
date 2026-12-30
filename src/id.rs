@@ -195,4 +195,43 @@ mod tests {
         assert_eq!(id.uri(), "https://d-nb.info/gnd/4031483-2");
         assert_eq!(id.to_string(), "4031483-2");
     }
+
+    #[test]
+    fn constructs_and_borrows_ids() {
+        let id = GndId::new("  132539691  ").unwrap();
+        assert_eq!(id.as_ref(), "132539691");
+
+        let ids = std::collections::HashMap::from([(id.clone(), 1)]);
+        assert_eq!(ids.get("132539691"), Some(&1));
+        assert!(matches!(GndId::new("not an id"), Err(Error::InvalidId(_))));
+    }
+
+    #[test]
+    fn enforces_id_boundaries() {
+        assert!(GndId::new("a".repeat(32)).is_ok());
+        assert!(GndId::new("a".repeat(33)).is_err());
+        assert!(GndId::new("1-2").is_ok());
+    }
+
+    #[test]
+    fn serializes_and_deserializes_ids() {
+        let id: GndId = serde_json::from_str("\"132539691\"").unwrap();
+        assert_eq!(id.as_str(), "132539691");
+        assert_eq!(serde_json::to_string(&id).unwrap(), "\"132539691\"");
+        assert!(serde_json::from_str::<GndId>("\"not an id\"").is_err());
+    }
+
+    #[test]
+    fn reports_id_status() {
+        let merged = IdStatus::Merged {
+            into: "1186749938".parse().unwrap(),
+        };
+        assert_eq!(merged.merged_into().unwrap().as_str(), "1186749938");
+        assert!(!merged.is_current());
+
+        assert!(IdStatus::Current.is_current());
+        assert_eq!(IdStatus::Current.merged_into(), None);
+        assert!(!IdStatus::NotFound.is_current());
+        assert_eq!(IdStatus::NotFound.merged_into(), None);
+    }
 }

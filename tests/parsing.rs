@@ -1,6 +1,6 @@
 use gnd::{
     Authority, Backend, DescriptionLevel, Entity, EntityCategory, EntityType, Error, GndDate,
-    PersonKind, RecordMeta,
+    PersonKind, RecordMeta, RelationKind,
 };
 
 macro_rules! entity_accessor {
@@ -294,6 +294,151 @@ fn minimal_record_needs_only_required_fields() {
     assert_eq!(record.meta, RecordMeta::default());
 }
 
+#[test]
+fn rejects_records_without_valid_id() {
+    let json = r#"{
+        "id": "not a valid id",
+        "preferredName": "Example",
+        "type": ["Work"]
+    }"#;
+    assert!(matches!(
+        gnd::Record::from_lobid_json(json),
+        Err(Error::Parse(_))
+    ));
+}
+
+#[test]
+fn falls_back_to_record_id_when_gnd_identifier_is_invalid() {
+    let json = r#"{
+        "id": "https://d-nb.info/gnd/1",
+        "gndIdentifier": "not a valid id",
+        "preferredName": "Example",
+        "type": ["Work"]
+    }"#;
+    let record = gnd::Record::from_lobid_json(json).unwrap();
+    assert_eq!(record.id.as_str(), "1");
+}
+
+#[test]
+fn parses_name_placeholder_from_lobid_json() {
+    let json = r#"{
+        "id": "https://d-nb.info/gnd/7",
+        "gndIdentifier": "7",
+        "preferredName": "Doe, John",
+        "type": ["UndifferentiatedPerson"],
+        "preferredNameEntityForThePerson": {
+            "forename": ["John"],
+            "surname": ["Doe"]
+        }
+    }"#;
+    let record = gnd::Record::from_lobid_json(json).unwrap();
+    assert_eq!(record.category(), EntityCategory::Person);
+    assert!(record.is_person());
+    let Entity::NamePlaceholder(placeholder) = &record.entity else {
+        panic!("expected a name placeholder, got {:?}", record.entity);
+    };
+    assert_eq!(placeholder.name, "Doe, John");
+    assert_eq!(placeholder.forename.as_deref(), Some("John"));
+    assert_eq!(placeholder.surname.as_deref(), Some("Doe"));
+}
+
+#[test]
+fn empty_preferred_name_entity_falls_back_to_splitting() {
+    let json = r#"{
+        "id": "https://d-nb.info/gnd/7",
+        "preferredName": "Doe, John",
+        "type": ["DifferentiatedPerson"],
+        "preferredNameEntityForThePerson": {}
+    }"#;
+    let record = gnd::Record::from_lobid_json(json).unwrap();
+    let person = person(&record);
+    assert_eq!(person.forename.as_deref(), Some("John"));
+    assert_eq!(person.surname.as_deref(), Some("Doe"));
+}
+
+#[test]
+fn parses_relations_and_link_extras_from_lobid_json() {
+    let json = r#"{
+        "id": "https://d-nb.info/gnd/1",
+        "preferredName": "Example",
+        "type": ["DifferentiatedPerson"],
+        "hasChild": [
+            {"id": "https://d-nb.info/gnd/2", "label": "Child"},
+            {"id": "https://d-nb.info/gnd/2", "label": "Duplicate"}
+        ],
+        "hasParent": {"id": "https://d-nb.info/gnd/3"},
+        "unknownRelation": [{"id": "https://d-nb.info/gnd/4"}],
+        "hasSibling": [
+            {"id": "not a valid id"},
+            {"id": "https://d-nb.info/gnd/5", "label": " "}
+        ]
+    }"#;
+    let record = gnd::Record::from_lobid_json(json).unwrap();
+    let person = person(&record);
+
+    let child: Vec<_> = person
+        .relations
+        .iter()
+        .filter(|relation| relation.kind == RelationKind::HasChild)
+        .collect();
+    assert_eq!(child.len(), 1);
+    assert_eq!(child[0].target.id.as_str(), "2");
+    assert_eq!(child[0].target.label.as_deref(), Some("Child"));
+
+    let sibling: Vec<_> = person
+        .relations
+        .iter()
+        .filter(|relation| relation.kind == RelationKind::HasSibling)
+        .collect();
+    assert_eq!(sibling.len(), 1);
+    assert_eq!(sibling[0].target.id.as_str(), "5");
+    assert_eq!(sibling[0].target.label, None);
+}
+
+#[test]
+fn parses_all_subject_heading_term_kinds() {
+    let json = r#"{
+        "id": "https://d-nb.info/gnd/8",
+        "preferredName": "Term",
+        "type": ["SubjectHeadingSensoStricto", "SubjectHeading"],
+        "broaderTermGeneral": [{"id": "https://d-nb.info/gnd/10", "label": "General"}],
+        "broaderTermPartitive": [{"id": "https://d-nb.info/gnd/10", "label": "Duplicate"}],
+        "broaderTermInstantial": [{"id": "https://d-nb.info/gnd/11"}],
+        "narrowerTermPartitive": [{"id": "https://d-nb.info/gnd/12"}],
+        "narrowerTermInstantial": [{"id": "https://d-nb.info/gnd/13"}]
+    }"#;
+    let record = gnd::Record::from_lobid_json(json).unwrap();
+    let subject = subject(&record);
+
+    let broader: Vec<&str> = subject
+        .broader_terms
+        .iter()
+        .map(|link| link.id.as_str())
+        .collect();
+    assert_eq!(broader, ["10", "11"]);
+    let narrower: Vec<&str> = subject
+        .narrower_terms
+        .iter()
+        .map(|link| link.id.as_str())
+        .collect();
+    assert_eq!(narrower, ["12", "13"]);
+}
+
+#[test]
+fn deduplicates_and_skips_invalid_coordinates() {
+    let json = r#"{
+        "id": "https://d-nb.info/gnd/1",
+        "preferredName": "Place",
+        "type": ["PlaceOrGeographicName"],
+        "hasGeometry": [{"asWKT": ["Point (1 2)", "Point (1 2)", "Point (999 999)"]}]
+    }"#;
+    let record = gnd::Record::from_lobid_json(json).unwrap();
+    let place = place(&record);
+    assert_eq!(place.coordinates.len(), 1);
+    assert_eq!(place.coordinates[0].latitude, 2.0);
+    assert_eq!(place.coordinates[0].longitude, 1.0);
+}
+
 #[cfg(feature = "dnb")]
 mod dnb {
     use super::*;
@@ -489,12 +634,12 @@ _:siblings a rdf:Seq;
         };
 
         assert!(person.relations.iter().any(|relation| {
-            relation.kind == gnd::RelationKind::HasChild && relation.target.id.as_str() == "2"
+            relation.kind == RelationKind::HasChild && relation.target.id.as_str() == "2"
         }));
         let siblings: Vec<&str> = person
             .relations
             .iter()
-            .filter(|relation| relation.kind == gnd::RelationKind::HasSibling)
+            .filter(|relation| relation.kind == RelationKind::HasSibling)
             .map(|relation| relation.target.id.as_str())
             .collect();
         assert_eq!(siblings, ["3", "4"]);
@@ -540,5 +685,190 @@ _:siblings a rdf:Seq;
         );
         assert_eq!(lobid.academic_degrees, dnb.academic_degrees);
         assert_eq!(lobid.relations, dnb.relations);
+    }
+
+    fn turtle(body: &str) -> String {
+        format!(
+            "@prefix gndo: <https://d-nb.info/standards/elementset/gnd#> .\n\
+             @prefix agrelon: <https://d-nb.info/standards/elementset/agrelon#> .\n\
+             @prefix dcterms: <http://purl.org/dc/terms/> .\n\
+             @prefix wdrs: <http://www.w3.org/2007/05/powder-s#> .\n\
+             {body}"
+        )
+    }
+
+    #[test]
+    fn reports_missing_required_fields() {
+        let no_id = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:Work;
+                gndo:preferredNameForTheWork "Example" ."#,
+        );
+        assert!(matches!(
+            gnd::Record::from_dnb_turtle(&no_id),
+            Err(Error::Parse(_))
+        ));
+
+        let invalid_id = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:Work;
+                gndo:gndIdentifier "not a valid id";
+                gndo:preferredNameForTheWork "Example" ."#,
+        );
+        assert!(matches!(
+            gnd::Record::from_dnb_turtle(&invalid_id),
+            Err(Error::Parse(_))
+        ));
+
+        let no_name = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:Work;
+                gndo:gndIdentifier "1" ."#,
+        );
+        assert!(matches!(
+            gnd::Record::from_dnb_turtle(&no_name),
+            Err(Error::Parse(_))
+        ));
+    }
+
+    #[test]
+    fn parses_family() {
+        let ttl = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:Family;
+                gndo:gndIdentifier "1";
+                gndo:preferredNameForTheFamily "Example Family";
+                gndo:placeOfActivity <https://d-nb.info/gnd/2>;
+                agrelon:hasChild <https://d-nb.info/gnd/3> ."#,
+        );
+        let record = gnd::Record::from_dnb_turtle(&ttl).unwrap();
+        let Entity::Family(family) = &record.entity else {
+            panic!("expected a family, got {:?}", record.entity);
+        };
+        assert_eq!(family.places_of_activity[0].id.as_str(), "2");
+        assert!(family.relations.iter().any(|relation| {
+            relation.kind == RelationKind::HasChild && relation.target.id.as_str() == "3"
+        }));
+    }
+
+    #[test]
+    fn parses_work() {
+        let ttl = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:Work;
+                gndo:gndIdentifier "1";
+                gndo:preferredNameForTheWork "Example Work";
+                gndo:firstAuthor <https://d-nb.info/gnd/10>;
+                gndo:formOfWorkAndExpression <https://d-nb.info/gnd/11>;
+                gndo:languageCode <https://d-nb.info/standards/vocab/gnd/language-code#ger>;
+                gndo:dateOfPublication "1808-1832";
+                gndo:precedingWork <https://d-nb.info/gnd/12>;
+                gndo:relatedWork <https://d-nb.info/gnd/13>;
+                gndo:literarySource <https://d-nb.info/gnd/14>;
+                gndo:usingInstructions "Use carefully" ."#,
+        );
+        let record = gnd::Record::from_dnb_turtle(&ttl).unwrap();
+        assert_eq!(record.category(), EntityCategory::Work);
+        let work = work(&record);
+        assert_eq!(work.first_authors[0].id.as_str(), "10");
+        assert_eq!(work.forms[0].id.as_str(), "11");
+        assert_eq!(work.language_codes, ["ger"]);
+        let period = work.date_of_publication.as_ref().unwrap();
+        assert_eq!(period.start, Some(GndDate::Year(1808)));
+        assert_eq!(period.end, Some(GndDate::Year(1832)));
+        assert_eq!(work.preceding_works[0].id.as_str(), "12");
+        assert_eq!(work.related_works[0].id.as_str(), "13");
+        assert_eq!(work.literary_sources[0].id.as_str(), "14");
+        assert_eq!(work.using_instructions, ["Use carefully"]);
+    }
+
+    #[test]
+    fn parses_subject_heading() {
+        let ttl = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:SubjectHeadingSensoStricto;
+                gndo:gndIdentifier "1";
+                gndo:preferredNameForTheSubjectHeading "Term";
+                gndo:relatedTerm <https://d-nb.info/gnd/10>;
+                gndo:broaderTermGeneral <https://d-nb.info/gnd/11>;
+                gndo:broaderTermPartitive <https://d-nb.info/gnd/11>;
+                gndo:broaderTermInstantial <https://d-nb.info/gnd/12>;
+                gndo:narrowerTermGeneral <https://d-nb.info/gnd/13>;
+                gndo:narrowerTermPartitive <https://d-nb.info/gnd/14>;
+                gndo:narrowerTermInstantial <https://d-nb.info/gnd/15>;
+                gndo:closeMatch <http://id.loc.gov/authorities/subjects/sh1>,
+                    <https://de.wikipedia.org/wiki/Term>,
+                    <https://d-nb.info/gnd/1>;
+                gndo:definition "A definition";
+                agrelon:hasRelated <https://d-nb.info/gnd/16> ."#,
+        );
+        let record = gnd::Record::from_dnb_turtle(&ttl).unwrap();
+        assert_eq!(record.category(), EntityCategory::SubjectHeading);
+        let subject = subject(&record);
+        assert_eq!(subject.related_terms[0].id.as_str(), "10");
+        let broader: Vec<&str> = subject
+            .broader_terms
+            .iter()
+            .map(|link| link.id.as_str())
+            .collect();
+        assert_eq!(broader, ["11", "12"]);
+        let narrower: Vec<&str> = subject
+            .narrower_terms
+            .iter()
+            .map(|link| link.id.as_str())
+            .collect();
+        assert_eq!(narrower, ["13", "14", "15"]);
+        assert_eq!(subject.close_matches.len(), 1);
+        assert_eq!(subject.close_matches[0].authority, Some(Authority::Lcnaf));
+        assert_eq!(subject.definition, ["A definition"]);
+        assert!(subject.relations.iter().any(|relation| {
+            relation.kind == RelationKind::HasRelated && relation.target.id.as_str() == "16"
+        }));
+    }
+
+    #[test]
+    fn tolerates_non_literal_and_empty_objects() {
+        let ttl = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:DifferentiatedPerson;
+                gndo:gndIdentifier "";
+                gndo:gndIdentifier "1";
+                gndo:preferredNameForThePerson <https://example.org/not-a-literal>;
+                gndo:preferredNameForThePerson "Doe, Jane";
+                gndo:variantNameForThePerson <https://example.org/not-a-literal>;
+                gndo:variantNameForThePerson " ";
+                gndo:variantNameForThePerson "J. Doe";
+                gndo:dateOfBirth <https://example.org/not-a-date>;
+                gndo:dateOfBirth "1900";
+                gndo:placeOfBirth "not an iri";
+                gndo:placeOfBirth <https://d-nb.info/gnd/2>;
+                agrelon:hasChild "not an iri";
+                wdrs:describedby "not an iri" .
+            <https://d-nb.info/gnd/1> wdrs:describedby <https://d-nb.info/gnd/1/about> .
+            <https://d-nb.info/gnd/1/about> dcterms:created "2007-01-25" ."#,
+        );
+        let record = gnd::Record::from_dnb_turtle(&ttl).unwrap();
+        assert_eq!(record.preferred_name, "Doe, Jane");
+        assert_eq!(record.variant_names, ["J. Doe"]);
+        assert_eq!(record.meta.created.as_deref(), Some("2007-01-25"));
+        let person = person(&record);
+        assert_eq!(person.forename.as_deref(), Some("Jane"));
+        assert_eq!(person.surname.as_deref(), Some("Doe"));
+        assert_eq!(person.date_of_birth, Some(GndDate::Year(1900)));
+        assert_eq!(person.place_of_birth.as_ref().unwrap().id.as_str(), "2");
+        assert!(
+            person.relations.is_empty(),
+            "literal relations should be skipped: {:?}",
+            person.relations
+        );
+    }
+
+    #[test]
+    fn parses_and_deduplicates_literal_coordinates() {
+        let ttl = turtle(
+            r#"<https://d-nb.info/gnd/1> a gndo:PlaceOrGeographicName;
+                gndo:gndIdentifier "1";
+                gndo:preferredNameForThePlaceOrGeographicName "Place";
+                gndo:hasGeometry "Point (1 2)";
+                gndo:hasGeometry "Point (1 2)" ."#,
+        );
+        let record = gnd::Record::from_dnb_turtle(&ttl).unwrap();
+        let place = place(&record);
+        assert_eq!(place.coordinates.len(), 1);
+        assert_eq!(place.coordinates[0].latitude, 2.0);
+        assert_eq!(place.coordinates[0].longitude, 1.0);
     }
 }

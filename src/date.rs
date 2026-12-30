@@ -295,4 +295,58 @@ mod tests {
         let back: Period = serde_json::from_str(&json).unwrap();
         assert_eq!(back, period);
     }
+
+    #[test]
+    fn parses_dotted_month_and_negative_dotted_year() {
+        assert_eq!(GndDate::parse("05.1974"), GndDate::YearMonth(1974, 5));
+        assert_eq!(GndDate::parse("12.05.-0384"), GndDate::Date(-384, 5, 12));
+        assert_eq!(GndDate::parse("05.-0384"), GndDate::YearMonth(-384, 5));
+    }
+
+    #[test]
+    fn rejects_incomplete_and_invalid_dates() {
+        for value in [
+            "1974-",
+            "1974-05-",
+            "1974-00",
+            "1974-05-32",
+            "1900-02-29",
+            "13.1974",
+            "12.13.1974",
+        ] {
+            assert_eq!(
+                GndDate::parse(value),
+                GndDate::Text(value.to_owned()),
+                "unexpected parse for {value}"
+            );
+        }
+        assert_eq!(GndDate::parse("2000-02-29"), GndDate::Date(2000, 2, 29));
+    }
+
+    #[test]
+    fn parses_alternative_range_separators() {
+        for raw in ["1980 - 2000", "1980–2000", "1980—2000", "1980/2000"] {
+            let period = Period::parse(raw);
+            assert_eq!(period.start, Some(GndDate::Year(1980)), "start of {raw}");
+            assert_eq!(period.end, Some(GndDate::Year(2000)), "end of {raw}");
+            assert_eq!(period.raw, raw);
+        }
+    }
+
+    #[test]
+    fn keeps_ranges_with_unparseable_endpoints_raw() {
+        for raw in ["1980 - ca.", "ca. - 2000"] {
+            let period = Period::parse(raw);
+            assert_eq!(period.start, None);
+            assert_eq!(period.end, None);
+            assert_eq!(period.raw, raw);
+        }
+    }
+
+    #[test]
+    fn displays_negative_years_consistently() {
+        assert_eq!(GndDate::Year(-384).to_string(), "-384");
+        assert_eq!(GndDate::YearMonth(-384, 5).to_string(), "-0384-05");
+        assert_eq!(GndDate::Date(-384, 5, 12).to_string(), "-0384-05-12");
+    }
 }

@@ -740,7 +740,7 @@ mod tests {
             Err(Error::Redirect(_))
         ));
 
-        let downgrade = Url::parse("http://d-nb.info/gnd/132539691").unwrap();
+        let downgrade = Url::parse("http://d-nb.info:443/gnd/132539691").unwrap();
         assert!(matches!(
             ensure_allowed_redirect(&downgrade, &base),
             Err(Error::Redirect(_))
@@ -827,5 +827,45 @@ mod tests {
         );
         let delay = retry_after(&headers).unwrap();
         assert!(delay >= Duration::from_secs(15) && delay <= Duration::from_secs(25));
+    }
+
+    #[test]
+    fn names_and_displays_backends() {
+        assert_eq!(Backend::Lobid.name(), "lobid");
+        assert_eq!(Backend::Lobid.to_string(), "lobid");
+        #[cfg(feature = "dnb")]
+        {
+            assert_eq!(Backend::Dnb.name(), "dnb");
+            assert_eq!(Backend::Dnb.to_string(), "dnb");
+        }
+    }
+
+    #[test]
+    fn rejects_redirects_to_unsupported_schemes() {
+        let base = Url::parse("https://d-nb.info").unwrap();
+        let target = Url::parse("ftp://d-nb.info/gnd/132539691").unwrap();
+        assert!(matches!(
+            ensure_allowed_redirect(&target, &base),
+            Err(Error::Redirect(_))
+        ));
+    }
+
+    #[test]
+    fn host_key_falls_back_for_urls_without_host() {
+        let url = Url::parse("mailto:user@example.com").unwrap();
+        assert_eq!(host_key(&url), "mailto:user@example.com");
+        let url = Url::parse("custom://example.org/path").unwrap();
+        assert_eq!(host_key(&url), "example.org");
+    }
+
+    #[test]
+    fn clamps_retry_delay_to_maximum() {
+        let client = Client::builder()
+            .retry_delay(Duration::from_secs(10))
+            .max_retry_delay(Duration::from_secs(2))
+            .build()
+            .unwrap();
+        assert_eq!(client.retry_delay, Duration::from_secs(2));
+        assert_eq!(client.max_retry_delay, Duration::from_secs(2));
     }
 }
