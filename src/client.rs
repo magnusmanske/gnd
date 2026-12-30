@@ -245,8 +245,7 @@ impl Client {
     }
 
     async fn fetch_bytes_once(&self, backend: Backend, id: &GndId) -> Result<Vec<u8>, Error> {
-        let base = self.base_url(backend).clone();
-        let base_host = base.host_str().map(str::to_owned);
+        let base_host = self.base_url(backend).host_str();
         let mut url = self.request_url(backend, id)?;
 
         for hop in 0..=MAX_REDIRECTS {
@@ -261,14 +260,7 @@ impl Client {
                 let next = url
                     .join(location)
                     .map_err(|error| Error::Redirect(error.to_string()))?;
-                if !matches!(next.scheme(), "http" | "https") {
-                    return Err(Error::Redirect(format!("unsupported scheme in {next}")));
-                }
-                if next.host_str() != base_host.as_deref() {
-                    return Err(Error::Redirect(format!(
-                        "refusing cross-host redirect to {next}"
-                    )));
-                }
+                ensure_allowed_redirect(&next, base_host)?;
                 url = next;
                 continue;
             }
@@ -304,6 +296,8 @@ impl Client {
                 .url()
                 .join(location)
                 .map_err(|error| Error::Redirect(error.to_string()))?;
+            let base_host = self.base_url(backend).host_str();
+            ensure_allowed_redirect(&target, base_host)?;
             let into = target
                 .as_str()
                 .parse()
@@ -331,6 +325,18 @@ fn redirect_location<'a>(response: &'a reqwest::Response, id: &GndId) -> Result<
         .get(LOCATION)
         .and_then(|value| value.to_str().ok())
         .ok_or_else(|| Error::Redirect(format!("redirect without Location for {id}")))
+}
+
+fn ensure_allowed_redirect(target: &Url, base_host: Option<&str>) -> Result<(), Error> {
+    if !matches!(target.scheme(), "http" | "https") {
+        return Err(Error::Redirect(format!("unsupported scheme in {target}")));
+    }
+    if target.host_str() != base_host {
+        return Err(Error::Redirect(format!(
+            "refusing cross-host redirect to {target}"
+        )));
+    }
+    Ok(())
 }
 
 fn join(base: &Url, path: &str) -> Result<Url, Error> {

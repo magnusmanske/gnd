@@ -157,6 +157,23 @@ async fn refuses_cross_host_redirects() {
 }
 
 #[tokio::test]
+async fn resolve_refuses_cross_host_redirects() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        "/gnd/132539691.json",
+        ResponseTemplate::new(301)
+            .insert_header("Location", "https://evil.example/gnd/132539691.json"),
+    )
+    .await;
+
+    assert!(matches!(
+        client(&server).resolve(&id("132539691")).await.unwrap_err(),
+        Error::Redirect(_)
+    ));
+}
+
+#[tokio::test]
 async fn bounds_redirect_chains() {
     let server = MockServer::start().await;
     for (from, to) in [
