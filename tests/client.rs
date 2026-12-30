@@ -412,6 +412,15 @@ mod dnb {
 
     const DNB_PERSON: &str = include_str!("fixtures/dnb/person_132539691.ttl");
 
+    fn lobid_with_dnb_fallback(server: &MockServer) -> Client {
+        Client::builder()
+            .base_url(Backend::Lobid, server.uri())
+            .fallback(Backend::Dnb)
+            .base_url(Backend::Dnb, server.uri())
+            .build()
+            .unwrap()
+    }
+
     #[tokio::test]
     async fn get_falls_back_to_dnb() {
         let server = MockServer::start().await;
@@ -423,14 +432,10 @@ mod dnb {
         )
         .await;
 
-        let client = Client::builder()
-            .base_url(Backend::Lobid, server.uri())
-            .fallback(Backend::Dnb)
-            .base_url(Backend::Dnb, server.uri())
-            .build()
+        let record = lobid_with_dnb_fallback(&server)
+            .get(&id("132539691"))
+            .await
             .unwrap();
-
-        let record = client.get(&id("132539691")).await.unwrap();
         assert_eq!(record.source, Backend::Dnb);
         assert_eq!(record.id.as_str(), "132539691");
     }
@@ -446,15 +451,11 @@ mod dnb {
         )
         .await;
 
-        let client = Client::builder()
-            .base_url(Backend::Lobid, server.uri())
-            .fallback(Backend::Dnb)
-            .base_url(Backend::Dnb, server.uri())
-            .build()
-            .unwrap();
-
         assert_eq!(
-            client.resolve(&id("1188347497")).await.unwrap(),
+            lobid_with_dnb_fallback(&server)
+                .resolve(&id("1188347497"))
+                .await
+                .unwrap(),
             IdStatus::Merged {
                 into: id("1186749938")
             }
