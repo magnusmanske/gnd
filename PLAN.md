@@ -5,7 +5,7 @@ authority file maintained by the Deutsche Nationalbibliothek (DNB).
 Records are identified by GND IDs such as `132539691`
 (`https://d-nb.info/gnd/132539691`).
 
-Status: planning. Nothing below is implemented yet.
+Status: implemented (v0.1.0). See `README.md` for usage.
 
 ---
 
