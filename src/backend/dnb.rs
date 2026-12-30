@@ -29,6 +29,22 @@ enum Object {
     Blank(String),
 }
 
+impl Object {
+    fn as_literal(&self) -> Option<&str> {
+        match self {
+            Self::Literal { value, .. } => Some(value),
+            _ => None,
+        }
+    }
+
+    fn as_iri(&self) -> Option<&str> {
+        match self {
+            Self::Iri(iri) => Some(iri),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Triple {
     subject: String,
@@ -72,27 +88,18 @@ impl Graph {
 
     fn literals(&self, subject: &str, predicate: &str) -> Vec<String> {
         self.objects(subject, predicate)
-            .filter_map(|object| match object {
-                Object::Literal { value, .. } => Some(value.clone()),
-                _ => None,
-            })
+            .filter_map(Object::as_literal)
+            .map(str::to_owned)
             .collect()
     }
 
     fn first_literal<'a>(&'a self, subject: &'a str, predicate: &'a str) -> Option<&'a str> {
         self.objects(subject, predicate)
-            .find_map(|object| match object {
-                Object::Literal { value, .. } => Some(value.as_str()),
-                _ => None,
-            })
+            .find_map(Object::as_literal)
     }
 
     fn first_iri<'a>(&'a self, subject: &'a str, predicate: &'a str) -> Option<&'a str> {
-        self.objects(subject, predicate)
-            .find_map(|object| match object {
-                Object::Iri(value) => Some(value.as_str()),
-                _ => None,
-            })
+        self.objects(subject, predicate).find_map(Object::as_iri)
     }
 
     fn iris<'a>(
@@ -100,11 +107,15 @@ impl Graph {
         subject: &'a str,
         predicate: &'a str,
     ) -> impl Iterator<Item = &'a str> + 'a {
-        self.objects(subject, predicate)
-            .filter_map(|object| match object {
-                Object::Iri(value) => Some(value.as_str()),
-                _ => None,
-            })
+        self.objects(subject, predicate).filter_map(Object::as_iri)
+    }
+
+    fn first_date(&self, subject: &str, predicate: &str) -> Option<GndDate> {
+        self.first_literal(subject, predicate).map(GndDate::parse)
+    }
+
+    fn first_period(&self, subject: &str, predicate: &str) -> Option<Period> {
+        self.first_literal(subject, predicate).map(Period::parse)
     }
 
     fn links(&self, subject: &str, predicate: &str) -> Vec<Link> {
@@ -152,13 +163,9 @@ impl Graph {
 
     fn types(&self, subject: &str) -> Vec<EntityType> {
         let mut values = Vec::new();
-        for object in self.objects(subject, "type") {
-            if let Object::Iri(iri) = object
-                && let Some(entity_type) = EntityType::parse(iri)
-            {
-                values.push(entity_type);
-                values.extend(entity_type.supertypes().iter().copied());
-            }
+        for entity_type in self.iris(subject, "type").filter_map(EntityType::parse) {
+            values.push(entity_type);
+            values.extend(entity_type.supertypes());
         }
         EntityType::normalise(values)
     }
@@ -281,18 +288,12 @@ impl Graph {
                             .iris(subject, "gender")
                             .filter_map(Gender::parse)
                             .collect(),
-                        date_of_birth: self
-                            .first_literal(subject, "dateOfBirth")
-                            .map(GndDate::parse),
-                        date_of_death: self
-                            .first_literal(subject, "dateOfDeath")
-                            .map(GndDate::parse),
+                        date_of_birth: self.first_date(subject, "dateOfBirth"),
+                        date_of_death: self.first_date(subject, "dateOfDeath"),
                         place_of_birth: self.links(subject, "placeOfBirth").into_iter().next(),
                         place_of_death: self.links(subject, "placeOfDeath").into_iter().next(),
                         places_of_activity: dedup_links(self.links(subject, "placeOfActivity")),
-                        period_of_activity: self
-                            .first_literal(subject, "periodOfActivity")
-                            .map(Period::parse),
+                        period_of_activity: self.first_period(subject, "periodOfActivity"),
                         occupations: dedup_links(self.links(subject, "professionOrOccupation")),
                         fields_of_study: dedup_links(self.links(subject, "fieldOfStudy")),
                         affiliations: dedup_links(self.links(subject, "affiliation")),
@@ -307,12 +308,8 @@ impl Graph {
             }),
             EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
                 place_of_business: dedup_links(self.links(subject, "placeOfBusiness")),
-                date_of_founding: self
-                    .first_literal(subject, "dateOfEstablishment")
-                    .map(GndDate::parse),
-                date_of_termination: self
-                    .first_literal(subject, "dateOfTermination")
-                    .map(GndDate::parse),
+                date_of_founding: self.first_date(subject, "dateOfEstablishment"),
+                date_of_termination: self.first_date(subject, "dateOfTermination"),
                 predecessors: dedup_links(self.links(subject, "precedingCorporateBody")),
                 successors: dedup_links(self.links(subject, "succeedingCorporateBody")),
                 members: dedup_links(self.links(subject, "member")),
@@ -335,9 +332,7 @@ impl Graph {
             }),
             EntityCategory::Place => Entity::Place(Place {
                 coordinates: self.coordinates(subject),
-                date_of_establishment: self
-                    .first_literal(subject, "dateOfEstablishment")
-                    .map(GndDate::parse),
+                date_of_establishment: self.first_date(subject, "dateOfEstablishment"),
                 abbreviated_name: self
                     .first_literal(subject, "abbreviatedNameForThePlaceOrGeographicName")
                     .map(str::to_owned),
@@ -351,9 +346,7 @@ impl Graph {
                     .filter_map(fragment)
                     .map(str::to_owned)
                     .collect(),
-                date_of_publication: self
-                    .first_literal(subject, "dateOfPublication")
-                    .map(Period::parse),
+                date_of_publication: self.first_period(subject, "dateOfPublication"),
                 preceding_works: dedup_links(self.links(subject, "precedingWork")),
                 related_works: dedup_links(self.links(subject, "relatedWork")),
                 literary_sources: dedup_links(self.links(subject, "literarySource")),
@@ -384,30 +377,30 @@ impl Graph {
         }
     }
 
-    fn wikipedia(&self, subject: &str) -> Vec<String> {
+    fn matching_urls(
+        &self,
+        subject: &str,
+        predicates: [&str; 2],
+        matches: impl Fn(&str) -> bool,
+    ) -> Vec<String> {
         let mut urls = Vec::new();
-        for url in self
-            .iris(subject, "sameAs")
-            .chain(self.iris(subject, "page"))
+        for url in predicates
+            .into_iter()
+            .flat_map(|predicate| self.iris(subject, predicate))
         {
-            if is_wikipedia(url) && !urls.iter().any(|known| known == url) {
+            if matches(url) && !urls.iter().any(|known| known == url) {
                 urls.push(url.to_owned());
             }
         }
         urls
     }
 
+    fn wikipedia(&self, subject: &str) -> Vec<String> {
+        self.matching_urls(subject, ["sameAs", "page"], is_wikipedia)
+    }
+
     fn homepage(&self, subject: &str) -> Vec<String> {
-        let mut urls = Vec::new();
-        for url in self
-            .iris(subject, "page")
-            .chain(self.iris(subject, "homepage"))
-        {
-            if !is_wikipedia(url) && !urls.iter().any(|known| known == url) {
-                urls.push(url.to_owned());
-            }
-        }
-        urls
+        self.matching_urls(subject, ["page", "homepage"], |url| !is_wikipedia(url))
     }
 
     fn same_as(&self, subject: &str) -> Vec<ExternalLink> {
