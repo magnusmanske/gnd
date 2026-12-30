@@ -4,7 +4,8 @@ use oxrdf::{NamedOrBlankNode, Term};
 use oxttl::TurtleParser;
 
 use super::{
-    dedup_ids, dedup_links, external_link, fragment, is_wikipedia, parse_wkt, split_preferred_name,
+    dedup_external_links, dedup_links, external_link, fragment, is_wikipedia, parse_deprecated_ids,
+    parse_wkt, split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -404,11 +405,7 @@ impl Graph {
     }
 
     fn same_as(&self, subject: &str) -> Vec<ExternalLink> {
-        let mut seen = HashSet::new();
-        self.iris(subject, "sameAs")
-            .filter(|url| seen.insert((*url).to_owned()))
-            .filter_map(external_link)
-            .collect()
+        dedup_external_links(self.iris(subject, "sameAs"))
     }
 }
 
@@ -454,13 +451,7 @@ pub(crate) fn parse_turtle(turtle: &str) -> Result<Record, Error> {
 
     Ok(Record {
         id: id.clone(),
-        deprecated_ids: dedup_ids(
-            graph
-                .literals(subject, "deprecatedUri")
-                .into_iter()
-                .filter_map(|uri| uri.parse::<GndId>().ok())
-                .filter(|deprecated| deprecated != &id),
-        ),
+        deprecated_ids: parse_deprecated_ids(&graph.literals(subject, "deprecatedUri"), &id),
         types,
         preferred_name,
         variant_names: graph.variant_names(subject),

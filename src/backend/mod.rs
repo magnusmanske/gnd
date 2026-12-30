@@ -39,6 +39,17 @@ pub(crate) fn external_link(url: &str) -> Option<ExternalLink> {
     })
 }
 
+/// Builds deduplicated external links, preserving first-seen order.
+pub(crate) fn dedup_external_links<'a>(
+    urls: impl IntoIterator<Item = &'a str>,
+) -> Vec<ExternalLink> {
+    let mut seen = HashSet::new();
+    urls.into_iter()
+        .filter(|url| seen.insert(*url))
+        .filter_map(external_link)
+        .collect()
+}
+
 fn dedup_by_key<T, K: Eq + Hash>(
     values: impl IntoIterator<Item = T>,
     key: impl Fn(&T) -> K,
@@ -56,6 +67,15 @@ pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
 
 pub(crate) fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
     dedup_by_key(values, |id| id.clone())
+}
+
+/// Parses and deduplicates deprecated IDs, dropping the current ID itself.
+pub(crate) fn parse_deprecated_ids(uris: &[String], current: &GndId) -> Vec<GndId> {
+    dedup_ids(
+        uris.iter()
+            .filter_map(|uri| uri.parse::<GndId>().ok())
+            .filter(|deprecated| deprecated != current),
+    )
 }
 
 /// Splits a preferred name such as `"Manske, Magnus"` into forename and

@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    dedup_links, external_link, fragment, is_wikipedia, parse_deprecated_ids, parse_wkt,
+    dedup_external_links, dedup_links, fragment, is_wikipedia, parse_deprecated_ids, parse_wkt,
     split_preferred_name,
 };
 use crate::client::Backend;
@@ -411,17 +411,7 @@ fn wikipedia_urls(dto: &RecordDto) -> Vec<String> {
 }
 
 fn external_links(values: &[LinkDto]) -> Vec<ExternalLink> {
-    let mut seen = HashSet::new();
-    values
-        .iter()
-        .filter_map(|link| {
-            let url = link.id.as_deref()?;
-            if !seen.insert(url.to_owned()) {
-                return None;
-            }
-            external_link(url)
-        })
-        .collect()
+    dedup_external_links(values.iter().filter_map(|link| link.id.as_deref()))
 }
 
 fn record_meta(dto: &RecordDto) -> RecordMeta {
