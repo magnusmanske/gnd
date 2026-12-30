@@ -279,16 +279,13 @@ impl EntityCategory {
     /// Parses a category name or base-class IRI.
     pub fn parse(value: &str) -> Option<Self> {
         let local = crate::vocab::local_fragment(value.trim());
-        match local {
-            "Person" => Some(Self::Person),
-            "Family" => Some(Self::Family),
-            "CorporateBody" => Some(Self::CorporateBody),
-            "ConferenceOrEvent" => Some(Self::ConferenceOrEvent),
-            "Place" | "PlaceOrGeographicName" => Some(Self::Place),
-            "Work" => Some(Self::Work),
-            "SubjectHeading" => Some(Self::SubjectHeading),
-            _ => None,
+        if local == "PlaceOrGeographicName" {
+            return Some(Self::Place);
         }
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|category| category.local_name() == local)
     }
 }
 
