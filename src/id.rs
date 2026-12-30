@@ -17,16 +17,22 @@ pub struct GndId(String);
 
 impl GndId {
     /// Parses and validates a GND ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidId`] if the value is not a valid ID or GND URI.
     pub fn new(value: impl AsRef<str>) -> Result<Self, Error> {
         value.as_ref().parse()
     }
 
     /// The bare ID, without URI prefix.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// The canonical `d-nb.info` URI.
+    #[must_use]
     pub fn uri(&self) -> String {
         format!("https://d-nb.info/gnd/{}", self.0)
     }
@@ -118,6 +124,7 @@ pub enum IdStatus {
 
 impl IdStatus {
     /// Returns the target ID if this ID was merged.
+    #[must_use]
     pub fn merged_into(&self) -> Option<&GndId> {
         match self {
             Self::Merged { into } => Some(into),
@@ -126,6 +133,7 @@ impl IdStatus {
     }
 
     /// Returns whether the ID is current.
+    #[must_use]
     pub fn is_current(&self) -> bool {
         matches!(self, Self::Current)
     }

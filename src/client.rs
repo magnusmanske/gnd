@@ -34,6 +34,7 @@ pub enum Backend {
 
 impl Backend {
     /// A stable, human-readable name.
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Lobid => "lobid",
@@ -60,7 +61,7 @@ impl fmt::Display for Backend {
 ///
 /// Requests can additionally be paced per host with
 /// `ClientBuilder::min_request_interval`.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Client {
     http: reqwest::Client,
     lobid_base: Url,
@@ -78,11 +79,16 @@ pub struct Client {
 
 impl Client {
     /// Creates a client for lobid with the default user agent.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Http`] if the underlying HTTP client cannot be built.
     pub fn new() -> Result<Self, Error> {
         Self::builder().build()
     }
 
     /// Starts building a client.
+    #[must_use]
     pub fn builder() -> ClientBuilder {
         ClientBuilder::default()
     }
@@ -91,6 +97,13 @@ impl Client {
     ///
     /// If a fallback backend is configured, `NotFound` and HTTP 500 are
     /// retried there.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NotFound`] if the record does not exist,
+    /// [`Error::Redirect`] for disallowed redirects, [`Error::Http`] or
+    /// [`Error::Status`] for transport failures, or a parsing error if the
+    /// payload is invalid.
     pub async fn get(&self, id: &GndId) -> Result<Record, Error> {
         let (backend, bytes) = self.fetch_with_fallback(id).await?;
         parse_record(backend, &bytes)
@@ -98,6 +111,12 @@ impl Client {
 
     /// Resolves an ID without following redirects and without parsing the
     /// record.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Http`] or [`Error::Status`] for transport failures, or
+    /// [`Error::Redirect`] if the redirect target is disallowed or not a GND
+    /// ID.
     pub async fn resolve(&self, id: &GndId) -> Result<IdStatus, Error> {
         let error = match self.resolve_once(self.primary, id).await {
             Ok(status) => return Ok(status),
@@ -115,6 +134,10 @@ impl Client {
     }
 
     /// Follows redirects and reports whether the final ID is current.
+    ///
+    /// # Errors
+    ///
+    /// Returns transport, redirect or status errors from fetching the record.
     pub async fn resolve_final(&self, id: &GndId) -> Result<IdStatus, Error> {
         match self.fetch_with_fallback(id).await {
             Ok(_) => Ok(IdStatus::Current),
@@ -125,7 +148,9 @@ impl Client {
 
     /// Starts a lobid search.
     ///
-    /// Returns [`Error::Unsupported`] if no lobid backend is configured.
+    /// [`SearchRequest::send`] returns [`Error::Unsupported`] if no lobid
+    /// backend is configured.
+    #[must_use]
     pub fn search(&self, query: impl Into<String>) -> SearchRequest<'_> {
         SearchRequest {
             client: self,
@@ -206,10 +231,7 @@ impl Client {
         }
         let key = host_key(url);
         let wait = {
-            let mut slots = self
-                .throttle
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut slots = self.throttle.lock().expect("throttle lock poisoned");
             let now = Instant::now();
             let next = slots.get(&key).copied().unwrap_or(now).max(now);
             slots.insert(key, next + self.min_request_interval);
@@ -237,7 +259,7 @@ impl Client {
     }
 
     async fn fetch_bytes_once(&self, backend: Backend, id: &GndId) -> Result<Vec<u8>, Error> {
-        let base_host = self.base_url(backend).host_str();
+        let allowed_base = self.base_url(backend);
         let mut url = self.request_url(backend, id)?;
         let mut redirects = 0;
 
@@ -250,7 +272,7 @@ impl Client {
                     return Err(Error::TooManyRedirects(id.clone()));
                 }
                 redirects += 1;
-                url = redirect_target(&url, &response, id, base_host)?;
+                url = redirect_target(&url, &response, id, allowed_base)?;
                 continue;
             }
 
@@ -278,12 +300,7 @@ impl Client {
             return Ok(IdStatus::Current);
         }
         if status.is_redirection() {
-            let target = redirect_target(
-                response.url(),
-                &response,
-                id,
-                self.base_url(backend).host_str(),
-            )?;
+            let target = redirect_target(response.url(), &response, id, self.base_url(backend))?;
             let into = target
                 .as_str()
                 .parse()
@@ -317,23 +334,30 @@ fn redirect_target(
     base: &Url,
     response: &reqwest::Response,
     id: &GndId,
-    base_host: Option<&str>,
+    allowed_base: &Url,
 ) -> Result<Url, Error> {
     let location = redirect_location(response, id)?;
     let target = base
         .join(location)
         .map_err(|error| Error::Redirect(error.to_string()))?;
-    ensure_allowed_redirect(&target, base_host)?;
+    ensure_allowed_redirect(&target, allowed_base)?;
     Ok(target)
 }
 
-fn ensure_allowed_redirect(target: &Url, base_host: Option<&str>) -> Result<(), Error> {
+fn ensure_allowed_redirect(target: &Url, allowed_base: &Url) -> Result<(), Error> {
     if !matches!(target.scheme(), "http" | "https") {
         return Err(Error::Redirect(format!("unsupported scheme in {target}")));
     }
-    if target.host_str() != base_host {
+    if target.host_str() != allowed_base.host_str()
+        || target.port_or_known_default() != allowed_base.port_or_known_default()
+    {
         return Err(Error::Redirect(format!(
             "refusing cross-host redirect to {target}"
+        )));
+    }
+    if allowed_base.scheme() == "https" && target.scheme() != "https" {
+        return Err(Error::Redirect(format!(
+            "refusing redirect that downgrades to {target}"
         )));
     }
     Ok(())
@@ -416,6 +440,7 @@ fn retry_after(headers: &HeaderMap) -> Option<Duration> {
 }
 
 /// Builder for [`Client`].
+#[derive(Debug)]
 pub struct ClientBuilder {
     primary: Backend,
     fallback: Option<Backend>,
@@ -450,18 +475,21 @@ impl Default for ClientBuilder {
 
 impl ClientBuilder {
     /// Selects the primary backend (lobid by default).
+    #[must_use]
     pub fn backend(mut self, backend: Backend) -> Self {
         self.primary = backend;
         self
     }
 
     /// Retries with this backend when the primary answers 404 or 500.
+    #[must_use]
     pub fn fallback(mut self, backend: Backend) -> Self {
         self.fallback = Some(backend);
         self
     }
 
     /// Overrides a backend's base URL (useful for tests and mirrors).
+    #[must_use]
     pub fn base_url(mut self, backend: Backend, url: impl Into<String>) -> Self {
         match backend {
             Backend::Lobid => self.lobid_base = url.into(),
@@ -472,6 +500,7 @@ impl ClientBuilder {
     }
 
     /// Sets the `User-Agent` header sent with every request.
+    #[must_use]
     pub fn user_agent(mut self, user_agent: impl Into<String>) -> Self {
         self.user_agent = user_agent.into();
         self
@@ -483,6 +512,7 @@ impl ClientBuilder {
     /// redirects itself, so a supplied client should use
     /// `reqwest::redirect::Policy::none()`, otherwise `resolve` cannot see
     /// the `Location` header.
+    #[must_use]
     pub fn http_client(mut self, http: reqwest::Client) -> Self {
         self.http = Some(http);
         self
@@ -490,6 +520,7 @@ impl ClientBuilder {
 
     /// Sets how often a throttled or transiently unavailable request is
     /// retried. Defaults to 3; `0` disables retries.
+    #[must_use]
     pub fn max_retries(mut self, max_retries: u32) -> Self {
         self.max_retries = max_retries;
         self
@@ -500,12 +531,14 @@ impl ClientBuilder {
     /// The delay doubles after each attempt and is capped by
     /// [`Self::max_retry_delay`]. A longer `Retry-After` header takes
     /// precedence.
+    #[must_use]
     pub fn retry_delay(mut self, delay: Duration) -> Self {
         self.retry_delay = delay;
         self
     }
 
     /// Sets the maximum delay for a single retry (default: 30 seconds).
+    #[must_use]
     pub fn max_retry_delay(mut self, delay: Duration) -> Self {
         self.max_retry_delay = delay;
         self
@@ -515,12 +548,18 @@ impl ClientBuilder {
     ///
     /// Disabled by default (zero). The pacing state is shared across clones
     /// of the built [`Client`].
+    #[must_use]
     pub fn min_request_interval(mut self, interval: Duration) -> Self {
         self.min_request_interval = interval;
         self
     }
 
     /// Builds the client.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Parse`] if a base URL is invalid, or [`Error::Http`]
+    /// if the HTTP client cannot be built.
     pub fn build(self) -> Result<Client, Error> {
         let lobid_base = Url::parse(&self.lobid_base)
             .map_err(|error| Error::Parse(format!("invalid lobid base URL: {error}")))?;
@@ -555,6 +594,7 @@ impl ClientBuilder {
 }
 
 /// A builder for a lobid search request.
+#[derive(Debug)]
 pub struct SearchRequest<'a> {
     client: &'a Client,
     query: String,
@@ -566,30 +606,39 @@ pub struct SearchRequest<'a> {
 
 impl SearchRequest<'_> {
     /// Restricts results to one entity type.
+    #[must_use]
     pub fn entity_type(mut self, entity_type: EntityType) -> Self {
         self.entity_type = Some(entity_type);
         self
     }
 
     /// Adds a raw lobid filter, e.g. `"geographicAreaCode.id:…"`.
+    #[must_use]
     pub fn filter(mut self, filter: impl Into<String>) -> Self {
         self.filters.push(filter.into());
         self
     }
 
     /// Sets the zero-based offset.
+    #[must_use]
     pub fn from(mut self, from: usize) -> Self {
         self.from = from;
         self
     }
 
     /// Sets the page size.
+    #[must_use]
     pub fn size(mut self, size: usize) -> Self {
         self.size = size;
         self
     }
 
     /// Executes the search.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Unsupported`] if no lobid backend is configured, or a
+    /// transport, status or parsing error from the search request.
     pub async fn send(self) -> Result<SearchResult, Error> {
         if !self.client.lobid_enabled() {
             return Err(Error::Unsupported("search requires the lobid backend"));
@@ -666,6 +715,35 @@ mod tests {
         assert!(is_retryable(
             Backend::Dnb,
             StatusCode::INTERNAL_SERVER_ERROR
+        ));
+    }
+
+    #[test]
+    fn client_futures_are_send() {
+        fn assert_send<T: Send>(_: T) {}
+        let client = Client::new().unwrap();
+        let id: GndId = "132539691".parse().unwrap();
+        assert_send(client.get(&id));
+        assert_send(client.resolve(&id));
+        assert_send(client.resolve_final(&id));
+    }
+
+    #[test]
+    fn rejects_cross_port_and_downgrade_redirects() {
+        let base = Url::parse("https://d-nb.info").unwrap();
+        let same_origin = Url::parse("https://d-nb.info/gnd/132539691").unwrap();
+        assert!(ensure_allowed_redirect(&same_origin, &base).is_ok());
+
+        let other_port = Url::parse("https://d-nb.info:8443/gnd/132539691").unwrap();
+        assert!(matches!(
+            ensure_allowed_redirect(&other_port, &base),
+            Err(Error::Redirect(_))
+        ));
+
+        let downgrade = Url::parse("http://d-nb.info/gnd/132539691").unwrap();
+        assert!(matches!(
+            ensure_allowed_redirect(&downgrade, &base),
+            Err(Error::Redirect(_))
         ));
     }
 

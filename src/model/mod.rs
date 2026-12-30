@@ -43,6 +43,7 @@ pub struct LocalizedName {
 
 impl LocalizedName {
     /// Creates a name with an optional language tag.
+    #[must_use]
     pub fn new(name: impl Into<String>, language: Option<String>) -> Self {
         Self {
             name: name.into(),
@@ -51,6 +52,7 @@ impl LocalizedName {
     }
 
     /// The name text.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.name
     }
@@ -60,6 +62,7 @@ impl LocalizedName {
     /// Untagged names always match. Tagged names match when their primary
     /// language subtag equals `language` case-insensitively, so `de-DE`
     /// matches `de` but `ja` and `und-Kana` do not.
+    #[must_use]
     pub fn matches_language(&self, language: &str) -> bool {
         match &self.language {
             None => true,
@@ -165,27 +168,40 @@ impl Record {
     ///
     /// This is the same code path used by the network client, so fixtures and
     /// bulk dumps behave identically.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Json`] for malformed JSON and [`Error::Parse`] when
+    /// required fields are missing or invalid.
     pub fn from_lobid_json(json: &str) -> Result<Self, Error> {
         crate::backend::lobid::parse_json(json)
     }
 
     /// Parses a DNB Turtle record.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Rdf`] for malformed Turtle and [`Error::Parse`] when
+    /// required fields are missing or invalid.
     #[cfg(feature = "dnb")]
     pub fn from_dnb_turtle(turtle: &str) -> Result<Self, Error> {
         crate::backend::dnb::parse_turtle(turtle)
     }
 
     /// The coarse category of this record.
+    #[must_use]
     pub fn category(&self) -> EntityCategory {
         self.entity.category()
     }
 
     /// Whether this is a person record, individualised or a name placeholder.
+    #[must_use]
     pub fn is_person(&self) -> bool {
         matches!(self.entity, Entity::Person(_) | Entity::NamePlaceholder(_))
     }
 
     /// Whether `id` was merged into this record.
+    #[must_use]
     pub fn was_merged_from(&self, id: &GndId) -> bool {
         self.deprecated_ids.contains(id)
     }
@@ -207,6 +223,7 @@ pub enum Entity {
 
 impl Entity {
     /// The coarse category of this entity.
+    #[must_use]
     pub fn category(&self) -> EntityCategory {
         match self {
             Self::Person(_) | Self::NamePlaceholder(_) => EntityCategory::Person,

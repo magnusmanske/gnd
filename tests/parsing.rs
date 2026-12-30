@@ -21,6 +21,7 @@ entity_accessor!(work, Work, gnd::Work);
 entity_accessor!(subject, SubjectHeading, gnd::SubjectHeading);
 entity_accessor!(event, ConferenceOrEvent, gnd::ConferenceOrEvent);
 entity_accessor!(family, Family, gnd::Family);
+#[cfg(feature = "dnb")]
 entity_accessor!(name_placeholder, NamePlaceholder, gnd::NamePlaceholder);
 
 fn id(value: &str) -> gnd::GndId {
@@ -82,7 +83,11 @@ fn parses_person() {
         .iter()
         .any(|link| link.id.as_str() == "4131826-2" && link.label.as_deref() == Some("Biologe")));
     assert_eq!(person.academic_degrees, ["Dr."]);
-    assert!(person.relations.is_empty());
+    assert!(
+        person.relations.is_empty(),
+        "unexpected relations: {:?}",
+        person.relations
+    );
 }
 
 #[test]
@@ -198,8 +203,8 @@ fn parses_work() {
     let period = work.date_of_publication.as_ref().unwrap();
     assert_eq!(period.start, Some(GndDate::Year(1808)));
     assert_eq!(period.end, Some(GndDate::Year(1832)));
-    assert!(!work.related_works.is_empty());
-    assert!(!work.preceding_works.is_empty());
+    assert!(!work.related_works.is_empty(), "expected related works");
+    assert!(!work.preceding_works.is_empty(), "expected preceding works");
     assert_eq!(work.using_instructions.len(), 1);
 }
 
@@ -276,8 +281,16 @@ fn minimal_record_needs_only_required_fields() {
     let record = gnd::Record::from_lobid_json(json).unwrap();
     assert_eq!(record.id.as_str(), "1");
     assert_eq!(record.category(), EntityCategory::Work);
-    assert!(record.variant_names.is_empty());
-    assert!(record.same_as.is_empty());
+    assert!(
+        record.variant_names.is_empty(),
+        "unexpected variant names: {:?}",
+        record.variant_names
+    );
+    assert!(
+        record.same_as.is_empty(),
+        "unexpected external links: {:?}",
+        record.same_as
+    );
     assert_eq!(record.meta, RecordMeta::default());
 }
 

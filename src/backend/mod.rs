@@ -95,7 +95,7 @@ pub(crate) fn dedup_links(values: impl IntoIterator<Item = Link>) -> Vec<Link> {
 }
 
 pub(crate) fn dedup_ids(values: impl IntoIterator<Item = GndId>) -> Vec<GndId> {
-    dedup_by_key(values, |id| id.clone())
+    dedup_by_key(values, Clone::clone)
 }
 
 /// Removes duplicate relations and sorts them by kind and target ID.

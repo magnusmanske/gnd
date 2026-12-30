@@ -25,6 +25,7 @@ impl PersonKind {
     ];
 
     /// The most specific GND class corresponding to this kind.
+    #[must_use]
     pub const fn iri(self) -> &'static str {
         match self {
             Self::Individual => EntityType::DifferentiatedPerson.iri(),
@@ -38,6 +39,7 @@ impl PersonKind {
     }
 
     /// A human-readable name.
+    #[must_use]
     pub const fn local_name(self) -> &'static str {
         match self {
             Self::Individual => "Individual",
@@ -73,6 +75,7 @@ impl PersonKind {
     }
 
     /// Parses a human-readable name, GND class name or IRI.
+    #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         let local = crate::vocab::local_fragment(value.trim());
         match local {

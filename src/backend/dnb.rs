@@ -274,37 +274,7 @@ impl Graph {
         preferred_name: &str,
     ) -> Entity {
         match category {
-            EntityCategory::Person => {
-                let (forename, surname) = self.person_names(subject, preferred_name);
-                if types.contains(&EntityType::UndifferentiatedPerson) {
-                    Entity::NamePlaceholder(NamePlaceholder {
-                        name: preferred_name.to_owned(),
-                        forename,
-                        surname,
-                    })
-                } else {
-                    Entity::Person(Person {
-                        kind: PersonKind::from_entity_types(types),
-                        forename,
-                        surname,
-                        gender: self
-                            .iris(subject, "gender")
-                            .filter_map(Gender::parse)
-                            .collect(),
-                        date_of_birth: self.first_date(subject, "dateOfBirth"),
-                        date_of_death: self.first_date(subject, "dateOfDeath"),
-                        place_of_birth: self.links(subject, "placeOfBirth").into_iter().next(),
-                        place_of_death: self.links(subject, "placeOfDeath").into_iter().next(),
-                        places_of_activity: self.links(subject, "placeOfActivity"),
-                        period_of_activity: self.first_period(subject, "periodOfActivity"),
-                        occupations: self.links(subject, "professionOrOccupation"),
-                        fields_of_study: self.links(subject, "fieldOfStudy"),
-                        affiliations: self.links(subject, "affiliation"),
-                        academic_degrees: self.literals(subject, "academicDegree"),
-                        relations: self.relations(subject),
-                    })
-                }
-            }
+            EntityCategory::Person => self.person_entity(subject, types, preferred_name),
             EntityCategory::Family => Entity::Family(Family {
                 places_of_activity: self.links(subject, "placeOfActivity"),
                 relations: self.relations(subject),
@@ -380,6 +350,37 @@ impl Graph {
         }
     }
 
+    fn person_entity(&self, subject: &str, types: &[EntityType], preferred_name: &str) -> Entity {
+        let (forename, surname) = self.person_names(subject, preferred_name);
+        if types.contains(&EntityType::UndifferentiatedPerson) {
+            return Entity::NamePlaceholder(NamePlaceholder {
+                name: preferred_name.to_owned(),
+                forename,
+                surname,
+            });
+        }
+        Entity::Person(Person {
+            kind: PersonKind::from_entity_types(types),
+            forename,
+            surname,
+            gender: self
+                .iris(subject, "gender")
+                .filter_map(Gender::parse)
+                .collect(),
+            date_of_birth: self.first_date(subject, "dateOfBirth"),
+            date_of_death: self.first_date(subject, "dateOfDeath"),
+            place_of_birth: self.links(subject, "placeOfBirth").into_iter().next(),
+            place_of_death: self.links(subject, "placeOfDeath").into_iter().next(),
+            places_of_activity: self.links(subject, "placeOfActivity"),
+            period_of_activity: self.first_period(subject, "periodOfActivity"),
+            occupations: self.links(subject, "professionOrOccupation"),
+            fields_of_study: self.links(subject, "fieldOfStudy"),
+            affiliations: self.links(subject, "affiliation"),
+            academic_degrees: self.literals(subject, "academicDegree"),
+            relations: self.relations(subject),
+        })
+    }
+
     fn matching_urls(
         &self,
         subject: &str,
@@ -453,14 +454,17 @@ pub(crate) fn parse_turtle(turtle: &str) -> Result<Record, Error> {
         wikipedia: graph.wikipedia(subject),
         homepage: graph.homepage(subject),
         geographic_area_codes: fragments(graph.iris(subject, "geographicAreaCode")),
-        subject_categories: graph
-            .iris(subject, "gndSubjectCategory")
-            .filter_map(fragment)
-            .map(|notation| SubjectCategory {
-                notation: notation.to_owned(),
-                label: None,
-            })
-            .collect(),
+        subject_categories: dedup_strings(
+            graph
+                .iris(subject, "gndSubjectCategory")
+                .filter_map(fragment),
+        )
+        .into_iter()
+        .map(|notation| SubjectCategory {
+            notation,
+            label: None,
+        })
+        .collect(),
         biographical_info: graph.literals(subject, "biographicalOrHistoricalInformation"),
         meta,
         source: Backend::Dnb,

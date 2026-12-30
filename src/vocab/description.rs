@@ -13,6 +13,7 @@ iri_enum! {
 
 impl DescriptionLevel {
     /// The numeric level, 1–7.
+    #[must_use]
     pub const fn number(self) -> u8 {
         match self {
             Self::Level1 => 1,

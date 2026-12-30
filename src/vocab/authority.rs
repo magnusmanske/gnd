@@ -29,6 +29,7 @@ impl Authority {
     ];
 
     /// A representative base URL for this authority.
+    #[must_use]
     pub const fn iri(self) -> &'static str {
         match self {
             Self::Viaf => "https://viaf.org",
@@ -44,6 +45,7 @@ impl Authority {
     }
 
     /// A short human-readable name.
+    #[must_use]
     pub const fn local_name(self) -> &'static str {
         match self {
             Self::Viaf => "VIAF",
@@ -74,6 +76,7 @@ impl Authority {
     }
 
     /// Recognises an authority from a URL's host and path.
+    #[must_use]
     pub fn from_url(url: &str) -> Option<Self> {
         let url = url.to_ascii_lowercase();
         Self::ALL
@@ -83,6 +86,7 @@ impl Authority {
     }
 
     /// Parses a human-readable name (case-insensitive).
+    #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         let local = value.trim();
         Self::ALL

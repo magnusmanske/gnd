@@ -23,8 +23,8 @@ Records are identified by GND IDs such as `132539691`
 - **Offline parsing.** `Record::from_lobid_json` and
   `Record::from_dnb_turtle` use exactly the same code paths as the client, so
   fixtures and bulk dumps behave identically.
-- **Safe and async.** `#![forbid(unsafe_code)]`, no global state, typed IDs and
-  one `thiserror` error enum.
+- **Safe and async.** No `unsafe` code (forbidden by lint configuration), no
+  global state, typed IDs and one `thiserror` error enum.
 - **Throttling-aware.** `429` and transient gateway errors are retried with
   exponential backoff and configurable limits; `Retry-After` is honoured.
   Optional per-host pacing is shared across client clones.
@@ -141,6 +141,8 @@ the raw range plus parsed start and end when possible.
 
 ```sh
 cargo test --all-features
+cargo clippy --all-targets --all-features -- -D warnings
+cargo fmt --check
 ```
 
 The default test suite uses fixtures and `wiremock`; it performs no network

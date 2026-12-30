@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 iri_enum! {
     /// Classes from the GND ontology that can appear in a record's `type` list.
     pub enum EntityType {
@@ -58,6 +60,7 @@ iri_enum! {
 
 impl EntityType {
     /// The coarse category this class belongs to.
+    #[must_use]
     pub const fn category(self) -> EntityCategory {
         use EntityType::*;
         match self {
@@ -114,6 +117,7 @@ impl EntityType {
 
     /// How specific this class is. Higher values are more specific, so the
     /// most specific type can be picked without relying on source ordering.
+    #[must_use]
     pub const fn specificity(self) -> u8 {
         use EntityType::*;
         match self {
@@ -165,6 +169,7 @@ impl EntityType {
 
     /// Direct superclasses, used to enrich backends that only serve the most
     /// specific class (DNB Turtle).
+    #[must_use]
     pub fn supertypes(self) -> &'static [Self] {
         use EntityType::*;
         match self {
@@ -175,7 +180,6 @@ impl EntityType {
             | LiteraryOrLegendaryCharacter
             | Gods
             | Spirits => &[DifferentiatedPerson, Person],
-            GroupOfPersons => &[SubjectHeading],
 
             OrganOfCorporateBody
             | Company
@@ -203,7 +207,8 @@ impl EntityType {
             | HistoricSingleEventOrEra
             | EthnographicName
             | CharactersOrMorphemes
-            | MeansOfTransportWithIndividualName => &[SubjectHeading],
+            | MeansOfTransportWithIndividualName
+            | GroupOfPersons => &[SubjectHeading],
 
             Person
             | Family
@@ -220,7 +225,8 @@ impl EntityType {
     pub(crate) fn normalise(values: impl IntoIterator<Item = EntityType>) -> Vec<Self> {
         let mut types: Vec<Self> = values.into_iter().collect();
         types.sort_by_key(|entity_type| std::cmp::Reverse(entity_type.specificity()));
-        types.dedup();
+        let mut seen = HashSet::new();
+        types.retain(|entity_type| seen.insert(*entity_type));
         types
     }
 }
@@ -250,6 +256,7 @@ impl EntityCategory {
     ];
 
     /// The IRI of the category's base class.
+    #[must_use]
     pub const fn iri(self) -> &'static str {
         use EntityType::*;
         match self {
@@ -264,6 +271,7 @@ impl EntityCategory {
     }
 
     /// A human-readable name.
+    #[must_use]
     pub const fn local_name(self) -> &'static str {
         match self {
             Self::Person => "Person",
@@ -277,6 +285,7 @@ impl EntityCategory {
     }
 
     /// Parses a category name or base-class IRI.
+    #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         let local = crate::vocab::local_fragment(value.trim());
         if local == "PlaceOrGeographicName" {
@@ -318,6 +327,19 @@ mod tests {
         assert_eq!(
             types,
             vec![EntityType::DifferentiatedPerson, EntityType::Person]
+        );
+    }
+
+    #[test]
+    fn removes_non_adjacent_duplicates() {
+        let types = EntityType::normalise([
+            EntityType::Company,
+            EntityType::MusicalCorporateBody,
+            EntityType::Company,
+        ]);
+        assert_eq!(
+            types,
+            vec![EntityType::Company, EntityType::MusicalCorporateBody]
         );
     }
 

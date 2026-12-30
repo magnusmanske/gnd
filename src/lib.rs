@@ -1,4 +1,3 @@
-#![forbid(unsafe_code)]
 //! Read-only access to the [Gemeinsame Normdatei][gnd] (GND).
 //!
 //! The default backend is [lobid-gnd][lobid], which serves compact JSON-LD.

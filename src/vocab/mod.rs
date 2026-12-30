@@ -70,6 +70,7 @@ macro_rules! iri_enum {
             pub const ALL: &'static [Self] = &[$(Self::$variant,)*];
 
             /// The canonical IRI for this value.
+            #[must_use]
             pub const fn iri(self) -> &'static str {
                 match self {
                     $(Self::$variant => $iri,)*
@@ -77,11 +78,13 @@ macro_rules! iri_enum {
             }
 
             /// The part of the IRI after `#`.
+            #[must_use]
             pub fn local_name(self) -> &'static str {
                 $crate::vocab::local_fragment(self.iri())
             }
 
             /// Parses an IRI or a fragment. Returns `None` for unknown values.
+            #[must_use]
             pub fn parse(value: &str) -> Option<Self> {
                 let local = $crate::vocab::local_fragment(value.trim());
                 Self::ALL

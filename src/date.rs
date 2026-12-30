@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// Anything that cannot be parsed with confidence is preserved verbatim in
 /// [`GndDate::Text`], so information is never lost.
 #[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GndDate {
     Year(i32),
     YearMonth(i32, u8),
@@ -19,6 +19,7 @@ pub enum GndDate {
 impl GndDate {
     /// Parses a GND date string. This never fails: unparseable input becomes
     /// [`GndDate::Text`].
+    #[must_use]
     pub fn parse(value: &str) -> Self {
         let trimmed = value.trim();
         parse_iso(trimmed)
@@ -131,6 +132,12 @@ fn format_year(year: i32) -> String {
     format!("{sign}{:04}", year.unsigned_abs())
 }
 
+impl Serialize for GndDate {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
 impl<'de> Deserialize<'de> for GndDate {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = String::deserialize(deserializer)?;
@@ -164,6 +171,7 @@ impl Period {
     /// Parses a range such as `"1980-2000"`, `"1808-1832"` or
     /// `"07.09.2018-09.09.2018"`. If no reliable split point is found, the
     /// whole string is kept in `raw` and both ends stay `None`.
+    #[must_use]
     pub fn parse(value: impl Into<String>) -> Self {
         let raw = value.into();
         if let Some((start, end)) = split_range(&raw) {
@@ -197,17 +205,14 @@ fn split_range(value: &str) -> Option<(&str, &str)> {
     // A plain hyphen may be the range separator, but it also occurs inside
     // ISO dates and as a negative-year sign. Accept the first split where both
     // sides parse as dates.
-    value
-        .char_indices()
-        .filter_map(|(index, c)| {
-            if c != '-' {
-                return None;
-            }
-            let start = value[..index].trim();
-            let end = value[index + 1..].trim();
-            (is_date_like(start) && is_date_like(end)).then_some((start, end))
-        })
-        .next()
+    value.char_indices().find_map(|(index, c)| {
+        if c != '-' {
+            return None;
+        }
+        let start = value[..index].trim();
+        let end = value[index + 1..].trim();
+        (is_date_like(start) && is_date_like(end)).then_some((start, end))
+    })
 }
 
 fn is_date_like(value: &str) -> bool {
@@ -270,5 +275,24 @@ mod tests {
         assert_eq!(period.start, None);
         assert_eq!(period.end, None);
         assert_eq!(period.raw, "19. Jh.");
+    }
+
+    #[test]
+    fn round_trips_through_serde() {
+        for date in [
+            GndDate::Year(1974),
+            GndDate::YearMonth(1974, 5),
+            GndDate::Date(1974, 5, 12),
+            GndDate::Text("ca. 1500".to_owned()),
+        ] {
+            let json = serde_json::to_string(&date).unwrap();
+            let back: GndDate = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, date, "round trip failed for {json}");
+        }
+
+        let period = Period::parse("1980-2000");
+        let json = serde_json::to_string(&period).unwrap();
+        let back: Period = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, period);
     }
 }
