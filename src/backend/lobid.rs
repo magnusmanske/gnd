@@ -23,9 +23,7 @@ use crate::vocab::{
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RecordDto {
     pub id: String,
-    #[serde(default)]
     pub gnd_identifier: Option<String>,
-    #[serde(default)]
     pub preferred_name: Option<String>,
     #[serde(rename = "type", default)]
     pub types: Vec<String>,
@@ -45,12 +43,9 @@ pub(crate) struct RecordDto {
     pub gnd_subject_category: Vec<LinkDto>,
     #[serde(default)]
     pub biographical_or_historical_information: Vec<String>,
-    #[serde(default)]
     pub described_by: Option<DescribedByDto>,
-    #[serde(default)]
     pub created: Option<String>,
 
-    #[serde(default)]
     pub preferred_name_entity_for_the_person: Option<NameEntityDto>,
     #[serde(default)]
     pub gender: Vec<LinkDto>,
@@ -134,9 +129,7 @@ pub(crate) struct RecordDto {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct LinkDto {
-    #[serde(default)]
     pub id: Option<String>,
-    #[serde(default)]
     pub label: Option<String>,
 }
 
@@ -152,13 +145,9 @@ pub(crate) struct NameEntityDto {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DescribedByDto {
-    #[serde(default)]
     date_created: Option<String>,
-    #[serde(default)]
     date_modified: Option<String>,
-    #[serde(default)]
     license: Option<LinkDto>,
-    #[serde(default)]
     description_level: Option<LinkDto>,
 }
 
@@ -277,40 +266,40 @@ fn build_entity(
                     date_of_death: first_date(&dto.date_of_death),
                     place_of_birth: first_link(&dto.place_of_birth),
                     place_of_death: first_link(&dto.place_of_death),
-                    places_of_activity: dedup_links(links(&dto.place_of_activity)),
+                    places_of_activity: unique_links(&dto.place_of_activity),
                     period_of_activity: first_string(&dto.period_of_activity).map(Period::parse),
-                    occupations: dedup_links(links(&dto.profession_or_occupation)),
-                    fields_of_study: dedup_links(links(&dto.field_of_study)),
-                    affiliations: dedup_links(links(&dto.affiliation)),
+                    occupations: unique_links(&dto.profession_or_occupation),
+                    fields_of_study: unique_links(&dto.field_of_study),
+                    affiliations: unique_links(&dto.affiliation),
                     academic_degrees: dto.academic_degree.clone(),
                     relations: relations_from_extra(&dto.extra),
                 })
             }
         }
         EntityCategory::Family => Entity::Family(Family {
-            places_of_activity: dedup_links(links(&dto.place_of_activity)),
+            places_of_activity: unique_links(&dto.place_of_activity),
             relations: relations_from_extra(&dto.extra),
         }),
         EntityCategory::CorporateBody => Entity::CorporateBody(CorporateBody {
-            place_of_business: dedup_links(links(&dto.place_of_business)),
+            place_of_business: unique_links(&dto.place_of_business),
             date_of_founding: first_date(&dto.date_of_establishment),
             date_of_termination: first_date(&dto.date_of_termination),
-            predecessors: dedup_links(links(&dto.preceding_corporate_body)),
-            successors: dedup_links(links(&dto.succeeding_corporate_body)),
+            predecessors: unique_links(&dto.preceding_corporate_body),
+            successors: unique_links(&dto.succeeding_corporate_body),
             members: links_from_extra(&dto.extra, &["member"]),
-            affiliations: dedup_links(links(&dto.affiliation)),
+            affiliations: unique_links(&dto.affiliation),
             abbreviated_name: first_string(&dto.abbreviated_name_for_the_corporate_body),
             relations: relations_from_extra(&dto.extra),
         }),
         EntityCategory::ConferenceOrEvent => Entity::ConferenceOrEvent(ConferenceOrEvent {
-            places: dedup_links(links(&dto.place_of_conference_or_event)),
+            places: unique_links(&dto.place_of_conference_or_event),
             periods: dto
                 .date_of_conference_or_event
                 .iter()
                 .cloned()
                 .map(Period::parse)
                 .collect(),
-            organizers: dedup_links(links(&dto.organizer_or_host)),
+            organizers: unique_links(&dto.organizer_or_host),
             participants: links_from_extra(&dto.extra, &["participant"]),
             relations: relations_from_extra(&dto.extra),
         }),
@@ -321,34 +310,36 @@ fn build_entity(
             relations: relations_from_extra(&dto.extra),
         }),
         EntityCategory::Work => Entity::Work(Work {
-            first_authors: dedup_links(links(&dto.first_author)),
-            forms: dedup_links(links(&dto.form_of_work_and_expression)),
+            first_authors: unique_links(&dto.first_author),
+            forms: unique_links(&dto.form_of_work_and_expression),
             language_codes: dto
                 .language_code
                 .iter()
                 .filter_map(|link| link.id.as_deref().and_then(fragment).map(str::to_owned))
                 .collect(),
             date_of_publication: first_string(&dto.date_of_publication).map(Period::parse),
-            preceding_works: dedup_links(links(&dto.preceding_work)),
-            related_works: dedup_links(links(&dto.related_work)),
-            literary_sources: dedup_links(links(&dto.literary_source)),
+            preceding_works: unique_links(&dto.preceding_work),
+            related_works: unique_links(&dto.related_work),
+            literary_sources: unique_links(&dto.literary_source),
             using_instructions: dto.using_instructions.clone(),
             relations: relations_from_extra(&dto.extra),
         }),
         EntityCategory::SubjectHeading => Entity::SubjectHeading(SubjectHeading {
-            related_terms: dedup_links(links(&dto.related_term)),
-            broader_terms: dedup_links(links(&dto.broader_term_general).into_iter().chain(
+            related_terms: unique_links(&dto.related_term),
+            broader_terms: dedup_links(unique_links(&dto.broader_term_general).into_iter().chain(
                 links_from_extra(
                     &dto.extra,
                     &["broaderTermPartitive", "broaderTermInstantial"],
                 ),
             )),
-            narrower_terms: dedup_links(links(&dto.narrower_term_general).into_iter().chain(
-                links_from_extra(
-                    &dto.extra,
-                    &["narrowerTermPartitive", "narrowerTermInstantial"],
-                ),
-            )),
+            narrower_terms: dedup_links(
+                unique_links(&dto.narrower_term_general)
+                    .into_iter()
+                    .chain(links_from_extra(
+                        &dto.extra,
+                        &["narrowerTermPartitive", "narrowerTermInstantial"],
+                    )),
+            ),
             close_matches: external_links(&dto.close_match),
             definition: dto.definition.clone(),
             relations: relations_from_extra(&dto.extra),
@@ -375,8 +366,8 @@ fn link(value: &LinkDto) -> Option<Link> {
     })
 }
 
-fn links(values: &[LinkDto]) -> Vec<Link> {
-    values.iter().filter_map(link).collect()
+fn unique_links(values: &[LinkDto]) -> Vec<Link> {
+    dedup_links(values.iter().filter_map(link))
 }
 
 fn first_link(values: &[LinkDto]) -> Option<Link> {
@@ -413,23 +404,14 @@ fn subject_categories(values: &[LinkDto]) -> Vec<SubjectCategory> {
 }
 
 fn wikipedia_urls(dto: &RecordDto) -> Vec<String> {
-    let mut urls = Vec::new();
-    let mut add = |url: &str| {
-        if is_wikipedia(url) && !urls.iter().any(|known| known == url) {
-            urls.push(url.to_owned());
-        }
-    };
-    for link in &dto.wikipedia {
-        if let Some(id) = &link.id {
-            add(id);
-        }
-    }
-    for link in &dto.same_as {
-        if let Some(id) = &link.id {
-            add(id);
-        }
-    }
-    urls
+    let mut seen = HashSet::new();
+    dto.wikipedia
+        .iter()
+        .chain(&dto.same_as)
+        .filter_map(|link| link.id.as_deref())
+        .filter(|url| is_wikipedia(url) && seen.insert((*url).to_owned()))
+        .map(str::to_owned)
+        .collect()
 }
 
 fn external_links(values: &[LinkDto]) -> Vec<ExternalLink> {
