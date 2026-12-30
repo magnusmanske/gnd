@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 use std::hash::Hash;
 
+use crate::error::Error;
 use crate::id::GndId;
 use crate::model::{Coordinates, ExternalLink, Link, Relation};
-use crate::vocab::Authority;
+use crate::vocab::{Authority, EntityCategory, EntityType};
 
 pub(crate) mod lobid;
 
@@ -37,6 +38,15 @@ pub(crate) fn external_link(url: &str) -> Option<ExternalLink> {
         authority,
         url: url.to_owned(),
     })
+}
+
+/// Returns the coarse category of the most specific known entity type.
+pub(crate) fn primary_category(types: &[EntityType], id: &GndId) -> Result<EntityCategory, Error> {
+    types
+        .first()
+        .copied()
+        .map(EntityType::category)
+        .ok_or_else(|| Error::Parse(format!("record {id} has no known entity type")))
 }
 
 /// Builds deduplicated external links, preserving first-seen order.

@@ -3,7 +3,7 @@ use oxttl::TurtleParser;
 
 use super::{
     dedup_external_links, dedup_links, external_link, fragment, is_wikipedia, normalise_relations,
-    parse_deprecated_ids, parse_wkt, split_preferred_name,
+    parse_deprecated_ids, parse_wkt, primary_category, split_preferred_name,
 };
 use crate::client::Backend;
 use crate::date::{GndDate, Period};
@@ -415,11 +415,7 @@ pub(crate) fn parse_turtle(turtle: &str) -> Result<Record, Error> {
         .ok_or_else(|| Error::Parse(format!("record {id} has no preferred name")))?;
 
     let types = graph.types(subject);
-    let Some(category) = types.first().copied().map(EntityType::category) else {
-        return Err(Error::Parse(format!(
-            "record {id} has no known entity type"
-        )));
-    };
+    let category = primary_category(&types, &id)?;
 
     let entity = graph.build_entity(subject, &types, category, &preferred_name);
 
