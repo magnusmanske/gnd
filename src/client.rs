@@ -177,35 +177,27 @@ impl Client {
         let mut attempt = 0;
         loop {
             self.wait_for_host(url).await;
-            match make_request().send().await {
-                Ok(response)
-                    if attempt >= self.max_retries || !is_retryable(backend, response.status()) =>
-                {
-                    return Ok(response);
-                }
-                Ok(response) => {
-                    let delay = retry_delay(
-                        response.headers(),
-                        self.retry_delay,
-                        attempt,
-                        self.max_retry_delay,
-                    );
-                    drop(response);
-                    tokio::time::sleep(delay).await;
-                }
+            let response = match make_request().send().await {
+                Ok(response) => response,
                 Err(error) if attempt < self.max_retries && is_transient(&error) => {
-                    let delay = retry_delay(
-                        &HeaderMap::new(),
-                        self.retry_delay,
-                        attempt,
-                        self.max_retry_delay,
-                    );
-                    tokio::time::sleep(delay).await;
+                    tokio::time::sleep(self.backoff(&HeaderMap::new(), attempt)).await;
+                    attempt += 1;
+                    continue;
                 }
                 Err(error) => return Err(error.into()),
+            };
+            if attempt >= self.max_retries || !is_retryable(backend, response.status()) {
+                return Ok(response);
             }
+            let delay = self.backoff(response.headers(), attempt);
+            drop(response);
+            tokio::time::sleep(delay).await;
             attempt += 1;
         }
+    }
+
+    fn backoff(&self, headers: &HeaderMap, attempt: u32) -> Duration {
+        retry_delay(headers, self.retry_delay, attempt, self.max_retry_delay)
     }
 
     async fn wait_for_host(&self, url: &Url) {
@@ -256,12 +248,7 @@ impl Client {
                 if hop == MAX_REDIRECTS {
                     return Err(Error::TooManyRedirects(id.clone()));
                 }
-                let location = redirect_location(&response, id)?;
-                let next = url
-                    .join(location)
-                    .map_err(|error| Error::Redirect(error.to_string()))?;
-                ensure_allowed_redirect(&next, base_host)?;
-                url = next;
+                url = redirect_target(&url, &response, id, base_host)?;
                 continue;
             }
 
@@ -291,13 +278,12 @@ impl Client {
             return Ok(IdStatus::Current);
         }
         if status.is_redirection() {
-            let location = redirect_location(&response, id)?;
-            let target = response
-                .url()
-                .join(location)
-                .map_err(|error| Error::Redirect(error.to_string()))?;
-            let base_host = self.base_url(backend).host_str();
-            ensure_allowed_redirect(&target, base_host)?;
+            let target = redirect_target(
+                response.url(),
+                &response,
+                id,
+                self.base_url(backend).host_str(),
+            )?;
             let into = target
                 .as_str()
                 .parse()
@@ -325,6 +311,20 @@ fn redirect_location<'a>(response: &'a reqwest::Response, id: &GndId) -> Result<
         .get(LOCATION)
         .and_then(|value| value.to_str().ok())
         .ok_or_else(|| Error::Redirect(format!("redirect without Location for {id}")))
+}
+
+fn redirect_target(
+    base: &Url,
+    response: &reqwest::Response,
+    id: &GndId,
+    base_host: Option<&str>,
+) -> Result<Url, Error> {
+    let location = redirect_location(response, id)?;
+    let target = base
+        .join(location)
+        .map_err(|error| Error::Redirect(error.to_string()))?;
+    ensure_allowed_redirect(&target, base_host)?;
+    Ok(target)
 }
 
 fn ensure_allowed_redirect(target: &Url, base_host: Option<&str>) -> Result<(), Error> {
